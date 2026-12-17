@@ -6,7 +6,7 @@ authors:
   - family-names: Hamacher
     given-names: Daniel
     orcid: "https://orcid.org/0000-0002-2296-4316"
-version: 1.0.2
+version: 1.0.3
 date-released: 2026-12-17
 license: GPL-3.0-or-later
 repository-code: "https://github.com/danielhamacher/IMUBalancePy"

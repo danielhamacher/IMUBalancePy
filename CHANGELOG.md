@@ -7,6 +7,17 @@ der Ergebnistabelle ändern sich nur mit einer neuen Hauptversion.
 
 ## [Unreleased]
 
+## [1.0.3] – 2026-12-17
+
+### Geändert
+- GitHub Actions auf neue Hauptversionen (`actions/checkout` 7, `upload-artifact` 7,
+  `download-artifact` 8, `upload-pages-artifact` 4, `deploy-pages` 5, `setup-uv` 7).
+
+### Sicherheit
+- Workflows: Das automatische GitHub-Token darf standardmäßig nur lesen; nur die Jobs, die
+  die Webseite veröffentlichen bzw. PDFs an ein Release hängen, erhalten Schreibrechte
+  (Befund von CodeQL).
+
 ## [1.0.2] – 2026-12-17
 
 ### Hinzugefügt
@@ -66,7 +77,8 @@ Erste veröffentlichte Version.
 - Tests mit pytest, automatisch auf GitHub (Python 3.11–3.14, Linux und Windows).
 - Lizenz: Code GPL-3.0-or-later, Dokumentation und Beispiele CC BY-SA 4.0.
 
-[Unreleased]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/danielhamacher/IMUBalancePy/releases/tag/v1.0.0

@@ -19,6 +19,10 @@ on:
         required: false
         default: ""
 
+# Rechte des GITHUB_TOKEN: nur lesen; Jobs, die mehr brauchen, legen es selbst fest
+permissions:
+  contents: read
+
 env:
   QUARTO_VERSION: "1.11.9"
 

@@ -1,6 +1,6 @@
 ---
 title: "Auswertung des Gleichgewichts im Stand"
-subtitle: "IMUBalancePy 1.0.0 von Daniel Hamacher"
+subtitle: "IMUBalancePy 1.0.1 von Daniel Hamacher"
 date: "2026-12-17"
 date-format: "DD.MM.YYYY"
 lang: de

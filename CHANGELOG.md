@@ -7,6 +7,15 @@ der Ergebnistabelle ändern sich nur mit einer neuen Hauptversion.
 
 ## [Unreleased]
 
+## [1.0.1] – 2026-12-17
+
+### Hinzugefügt
+- Online-Dokumentation auf GitHub Pages (https://danielhamacher.github.io/IMUBalancePy/): Dokumentation und
+  Funktionsreferenz als HTML und PDF, bei jedem Push nach `main` automatisch gerendert
+  (Workflow `docs.yml`, Startseite `docs/index.html`).
+- Dokumentation und Funktionsreferenz als PDF an jedem Release (automatisch beim
+  Veröffentlichen; nachträglich über den Workflow mit Angabe des Tags).
+
 ## [1.0.0] – 2026-12-17
 
 Erste veröffentlichte Version.
@@ -46,5 +55,6 @@ Erste veröffentlichte Version.
 - Tests mit pytest, automatisch auf GitHub (Python 3.11–3.14, Linux und Windows).
 - Lizenz: Code GPL-3.0-or-later, Dokumentation und Beispiele CC BY-SA 4.0.
 
-[Unreleased]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/danielhamacher/IMUBalancePy/releases/tag/v1.0.0

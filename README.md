@@ -5,7 +5,13 @@ Inertialsensor (IMU) am Rücken in Höhe L5, nahe dem Körperschwerpunkt. Berech
 Schwankungsmaße der Beschleunigung (RMS, mittlere Geschwindigkeit, JERK), getrennt nach
 mediolateral und anteroposterior, mit Neigungskorrektur und einem automatischen Report
 (HTML und PDF). Allgemein für IMUs mit Beschleunigung und (für die Neigungskorrektur)
-Orientierung; Reader für die Xsens DOT enthalten.
+Orientierung; Reader für die Xsens DOT und für allgemeine CSV-Dateien enthalten.
+
+**Dokumentation:** [online lesen](https://danielhamacher.github.io/IMUBalancePy/) –
+[Dokumentation](https://danielhamacher.github.io/IMUBalancePy/dokumentation.html) ([PDF](https://danielhamacher.github.io/IMUBalancePy/dokumentation.pdf)),
+[Funktionsreferenz](https://danielhamacher.github.io/IMUBalancePy/funktionen.html) ([PDF](https://danielhamacher.github.io/IMUBalancePy/funktionen.pdf)). Die PDFs jeder
+Version hängen außerdem an den
+[Releases](https://github.com/danielhamacher/IMUBalancePy/releases).
 
 ## Installation
 
@@ -21,7 +27,7 @@ Datei läuft unter Windows, macOS und Linux; die Abhängigkeiten (numpy, pandas 
 bei der Installation von PyPI:
 
 ```bash
-pip install imubalancepy-1.0.0-py3-none-any.whl
+pip install imubalancepy-1.0.1-py3-none-any.whl
 ```
 
 **Direkt aus GitHub** in eine bestehende Python-Umgebung (z. B. für Skripte, Jupyter oder
@@ -29,7 +35,7 @@ Positron):
 
 ```bash
 pip install "git+https://github.com/danielhamacher/IMUBalancePy.git"          # aktueller Stand
-pip install "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.0"   # feste Version
+pip install "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.1"   # feste Version
 ```
 
 **Als Abhängigkeit in einem eigenen uv-Projekt:** [uv](https://docs.astral.sh/uv/) ist ein
@@ -37,12 +43,12 @@ schneller Paket- und Projektmanager für Python (Ersatz für pip und venv). Wer 
 Auswerteprojekt mit uv verwaltet, bindet IMUBalancePy dort so ein:
 
 ```bash
-uv add "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.0"
+uv add "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.1"
 ```
 
 Der Befehl trägt das Paket als Abhängigkeit in die `pyproject.toml` des eigenen Projekts ein,
 hält den genauen Stand in `uv.lock` fest und installiert es in dessen Umgebung (`.venv`).
-Danach z. B. `uv run python mein_skript.py`. Ohne `@v1.0.0` wird der aktuelle Stand verwendet.
+Danach z. B. `uv run python mein_skript.py`. Ohne `@v1.0.1` wird der aktuelle Stand verwendet.
 
 **Aus einer lokalen Kopie** (z. B. zum Weiterentwickeln):
 
@@ -96,8 +102,9 @@ je Aufnahme“ (eine Zeile je Aufnahme) und „Erklärung der Variablen“, dazu
 
 Alle Funktionen der Kommandozeile stehen auch in Python zur Verfügung, mit denselben
 Einstellungen als Argumente (`lowpass_hz`, `frame`, `window_s`, `name_from` …; Übersicht in
-`docs/dokumentation.qmd`, Abschnitt Auswerteoptionen). Alle Funktionen mit Argumenten,
-Rückgabe und Beispielen beschreibt die Funktionsreferenz `docs/funktionen.qmd`. Die
+der [Dokumentation](https://danielhamacher.github.io/IMUBalancePy/dokumentation.html), Abschnitt Auswerteoptionen). Alle Funktionen
+mit Argumenten, Rückgabe und Beispielen beschreibt die
+[Funktionsreferenz](https://danielhamacher.github.io/IMUBalancePy/funktionen.html). Die
 Beispiele laufen mit den mitgelieferten Beispieldaten.
 
 **1. Ganzen Ordner auswerten, mit Tabelle und Report** (wie die Kommandozeile):
@@ -163,13 +170,15 @@ Ausführliche Beschreibungen stehen in den Docstrings, z. B. `help(imubalancepy.
 
 | Pfad | Inhalt |
 |---|---|
-| `src/imubalancepy/io.py` | Einlesen (Xsens-DOT-CSV) |
+| `src/imubalancepy/io.py` | Einlesen (Xsens-DOT-CSV, allgemeine CSV) |
 | `src/imubalancepy/preprocessing.py` | Lücken, freie Beschleunigung, Körperachsen, Filter, Fenster |
 | `src/imubalancepy/balance.py` | Schwankungsmaße |
 | `src/imubalancepy/pipeline.py` | Auswertung von Aufnahmen und Ordnern, Namen, Kommandozeile |
 | `src/imubalancepy/report.py` | automatischer Report (Quarto, HTML und PDF) |
 | `docs/dokumentation.qmd` | Dokumentation: Versuchsablauf, Verfahren, Auswerteoptionen mit Begründungen und Literatur |
 | `docs/funktionen.qmd` | Funktionsreferenz: Kommandozeile und Python-Funktionen mit Argumenten, Rückgabe und Beispielen |
+| `docs/index.html` | Startseite der Online-Dokumentation (GitHub Pages) |
+| `.github/workflows/` | Tests; Rendern der Dokumentation für GitHub Pages und als PDF an den Releases |
 | `docs/bib.bib`, `docs/apa.csl` | Literatur (BibTeX) und Zitierstil APA 7 |
 | `docs/literatur.md` | Literaturverzeichnis mit Verwendung im Code |
 | `examples/` | simulierte Beispieldaten und ihr Generator |

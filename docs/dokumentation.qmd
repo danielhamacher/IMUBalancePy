@@ -513,14 +513,14 @@ Ergebnistabelle. Das Paket lässt sich auf drei Wegen installieren:
    Abhängigkeiten lädt pip von PyPI.
 
    ```bash
-   pip install imubalancepy-1.0.0-py3-none-any.whl
+   pip install imubalancepy-1.0.1-py3-none-any.whl
    ```
 
 2. **Direkt aus GitHub**, wahlweise in einer festen
    Version:
 
    ```bash
-   pip install "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.0"
+   pip install "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.1"
    ```
 
 3. **Aus einer lokalen Kopie** des Repositorys, z. B. zum Weiterentwickeln:
@@ -535,8 +535,8 @@ Danach steht die Kommandozeile `imubalancepy` zur Verfügung, in Python das Pake
 Alle Einstellungen sind Argumente von `analyze_folder`, `analyze_data` bzw.
 `create_report`; die wichtigsten auch Optionen der Kommandozeile. Die Tabellen
 @tbl-optionen-dateien bis @tbl-optionen-ausschluss fassen sie nach Thema zusammen. Alle
-Funktionen mit Argumenten, Rückgabe und Beispielen beschreibt die Funktionsreferenz
-(`docs/funktionen.qmd`).
+Funktionen mit Argumenten, Rückgabe und Beispielen beschreibt die [Funktionsreferenz](https://danielhamacher.github.io/IMUBalancePy/funktionen.html)
+(Quelle `docs/funktionen.qmd`).
 
 ### Dateien, Namen und Report
 

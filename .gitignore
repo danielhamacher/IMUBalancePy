@@ -23,6 +23,7 @@ notizen/
 # Quarto-Ausgaben der Dokumentation
 docs/*.html
 !docs/apa-tables.html
+!docs/index.html
 docs/*.pdf
 docs/*_files/
 .quarto/

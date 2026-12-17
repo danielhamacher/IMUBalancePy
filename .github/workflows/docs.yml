@@ -1,0 +1,93 @@
+name: Dokumentation
+
+# Rendert Dokumentation und Funktionsreferenz (HTML und PDF) mit Quarto.
+# - Push nach main: Webseite auf GitHub Pages aktualisieren.
+# - Veröffentlichtes Release: PDFs als Anhang an das Release hängen.
+# - Manuell (workflow_dispatch): Webseite aktualisieren; mit Angabe eines Tags zusätzlich
+#   die PDFs an dieses Release hängen (z. B. nachträglich für ein älteres Release).
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", ".github/workflows/docs.yml"]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release-Tag, an das die PDFs gehängt werden (leer = nur Webseite)"
+        required: false
+        default: ""
+
+env:
+  QUARTO_VERSION: "1.11.9"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: ${{ env.QUARTO_VERSION }}
+      - name: Rendern
+        run: |
+          quarto render docs/dokumentation.qmd
+          quarto render docs/funktionen.qmd
+      - name: Webseite zusammenstellen
+        run: |
+          mkdir -p site
+          cp docs/dokumentation.html docs/funktionen.html docs/dokumentation.pdf docs/funktionen.pdf site/
+          if [ -f docs/index.html ]; then cp docs/index.html site/; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site
+
+  pages:
+    # nur für den aktuellen Stand von main, nicht für ältere Releases
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.tag == '')
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  release:
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+      - name: PDFs an das Release hängen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          cp site/dokumentation.pdf "IMUBalancePy-${TAG}-Dokumentation.pdf"
+          cp site/funktionen.pdf "IMUBalancePy-${TAG}-Funktionsreferenz.pdf"
+          gh release upload "$TAG" "IMUBalancePy-${TAG}-Dokumentation.pdf" \
+            "IMUBalancePy-${TAG}-Funktionsreferenz.pdf" --clobber --repo "${{ github.repository }}"

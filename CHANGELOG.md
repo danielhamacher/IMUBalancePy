@@ -1,0 +1,50 @@
+# Änderungen
+
+Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionsnummern nach
+[Semantic Versioning](https://semver.org/lang/de/): Funktionen in `imubalancepy.__all__`
+mit Argumenten und Standardwerten, Optionen der Kommandozeile sowie Spalten und Blätter
+der Ergebnistabelle ändern sich nur mit einer neuen Hauptversion.
+
+## [Unreleased]
+
+## [1.0.0] – 2026-12-17
+
+Erste veröffentlichte Version.
+
+### Auswertung
+- Gleichgewicht im Stand aus der Beschleunigung einer IMU in Höhe L5 als Näherung für den
+  Körperschwerpunkt; allgemein für IMUs mit Orientierung (Quaternion oder Euler-Winkel)
+  und freier Beschleunigung oder Beschleunigung im Sensorsystem.
+- Vorverarbeitung: fehlende Pakete über den Paketzähler erkennen und ergänzen,
+  Körperachsen vertikal, mediolateral, anteroposterior mit Neigungskorrektur
+  (`frame="horizontal"`) oder in Sensorachsen, nullphasiger Butterworth-Tiefpass
+  (Standard 3,5 Hz) und -Hochpass gegen Gleichanteil und Drift (Standard 0,1 Hz),
+  mittleres Analysefenster (Standard 25 s).
+- Kennwerte: RMS (3D, horizontal, ML, AP), mittlere Geschwindigkeit, JERK,
+  Gleichanteil und Drift; schneller Anteil im oberen Frequenzband (Standard 4–9 Hz) aus
+  der ungefilterten Beschleunigung. Optional quadratischer Trend wie bei
+  Moe-Nilssen & Helbostad (2002) statt Hochpass.
+- Alle Aufnahmen werden ausgewertet; Ausschluss wird nur vorgeschlagen (ergänzte Proben,
+  Lücken, für den Hochpass zu kurze Aufnahmen).
+
+### Ein- und Ausgabe
+- Einlesen von Xsens-DOT-Exporten (`read_dot_csv`) und allgemeinen CSV-Dateien
+  (`read_imu_csv`, Kommandozeile `--format csv`); eigene Reader möglich.
+- Namen nach dem Schema `PN_Bedingung` aus Ordner- oder Dateinamen, automatisch erkannt;
+  Ordner `dropOut` werden übersprungen.
+- Ergebnistabelle `balance_results.ods` mit Einstellungen und Konstanten, Ergebnissen je
+  Aufnahme und Erklärung der Variablen.
+- Report als HTML und PDF (Quarto) mit Methoden, Literatur, Datenqualität und
+  Kennwerten je Bedingung.
+- Kommandozeile `imubalancepy` und Python-Schnittstelle.
+
+### Dokumentation und Projekt
+- Dokumentation (`docs/dokumentation.qmd`) mit Begründung der Verfahren und
+  Standardwerte, Funktionsreferenz (`docs/funktionen.qmd`), Literaturverzeichnis
+  (`docs/literatur.md`); Tabellen nach APA.
+- Simulierte Beispieldaten (`examples/data/`) mit Auswertung (`output/`).
+- Tests mit pytest, automatisch auf GitHub (Python 3.11–3.14, Linux und Windows).
+- Lizenz: Code GPL-3.0-or-later, Dokumentation und Beispiele CC BY-SA 4.0.
+
+[Unreleased]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/danielhamacher/IMUBalancePy/releases/tag/v1.0.0

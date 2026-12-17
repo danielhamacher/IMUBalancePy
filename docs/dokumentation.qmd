@@ -1,0 +1,662 @@
+---
+title: "IMUBalancePy – Dokumentation"
+author:
+  - name: "Dr. Daniel Hamacher"
+    orcid: "0000-0002-2296-4316"
+lang: de
+bibliography: bib.bib
+csl: apa.csl
+format:
+  html:
+    toc: true
+    number-sections: true
+    embed-resources: true
+    format-links: false
+    html-math-method: mathml
+    html-q-tags: true
+    include-in-header: apa-tables.html
+  typst:
+    toc: true
+    include-before-body: apa-tables.typ
+    template-partials:
+      - typst-show.typ
+    number-sections: true
+    papersize: a4
+    citeproc: true
+---
+
+## Messprinzip: Sensor in Höhe L5 als Näherung des Körperschwerpunkts
+
+Ein Inertialsensor (IMU) wird am Rücken in Höhe des Lendenwirbels L5 befestigt, also nahe
+am Körperschwerpunkt (COM). Seine Beschleunigung bildet die Beschleunigung des COM ab.
+
+### Theoretische Grundlage: Beschleunigung des COM und Kraftmessplatte {#sec-theorie}
+
+Die klassische Messung des Gleichgewichts im Stand ist der Druckmittelpunkt (COP) auf der
+Kraftmessplatte, der Angriffspunkt der vertikalen Bodenreaktionskraft. COP und COM sind
+verschiedene Größen: Der COP schwankt mit größerer Amplitude und höherer Frequenz um die
+Projektion des COM [@winter1995]. Der Zusammenhang beider Größen mit der Beschleunigung des
+COM folgt aus zwei Gleichungen, die @winter1995 darstellt.
+
+**1. Invertiertes Pendel (COP − COM).** Der Körper wird als starres Pendel betrachtet, das
+sich um das Sprunggelenk dreht (Sprunggelenkstrategie). Das Momentengleichgewicht um das
+Sprunggelenk lautet [@winter1995, Gl. 1]
+
+$$R\,p - W\,g = I\,\alpha ,$$
+
+mit der vertikalen Bodenreaktionskraft $R$ im Abstand $p$ (COP) und dem Körpergewicht
+$W = m\,g_0$ im Abstand $g$ (Projektion des COM) vom Sprunggelenk, dem Trägheitsmoment $I$
+des Körpers um das Sprunggelenk und der Winkelbeschleunigung $\alpha$. Im ruhigen Stand gilt
+$R = W$, und die horizontale Beschleunigung des COM ist $\ddot x_\text{COM} = \alpha\,d$
+($d$ = Abstand Sprunggelenk–COM). Daraus folgt [@winter1995, Gl. 2]
+
+$$x_\text{COP} - x_\text{COM} = -\frac{I}{m\,g_0\,d}\;\ddot x_\text{COM} .$$
+
+Die Differenz von COP und COM ist also proportional zur horizontalen Beschleunigung des
+COM; das Vorzeichen ist hier für eine nach vorn positive Achse geschrieben: Liegt der COP vor
+dem COM, wird der COM nach hinten beschleunigt, und umgekehrt [@winter1995]. Winter
+bezeichnet diese Differenz als "Fehlersignal" der Gleichgewichtsregelung. Gemessen
+korrelierten COP − COM und die Beschleunigung des COM bei einer Versuchsperson im ruhigen
+Stand mit r = 0,94, bei großen willkürlichen Schwankungen mit r > 0,99; in
+mediolateraler Richtung zeigte sich eine ähnliche Korrelation [@winter1995, Abb. 3].
+
+Dieselbe Struktur ergibt sich schon bei @geursen1976 für ein umgekehrtes Doppelpendel mit
+Drehachsen im Sprung- und im Hüftgelenk. Unter der Annahme, dass beide Segmente mit
+derselben Frequenz und Phase schwingen ($\theta_2 = f\,\theta_1$; nach Messungen der
+Autoren), reduziert sich das Doppelpendel auf ein einfaches Pendel der Länge $L$, und für
+das auf der Plattform gemessene Moment gilt [@geursen1976, Gl. 10]
+
+$$M = -m_t\,g\,x_c + m_t\,\ddot x_c\,L ,$$
+
+mit Gesamtmasse $m_t$, Lage $x_c$ und Beschleunigung $\ddot x_c$ des Schwerpunkts. Das
+Moment, aus dem der COP berechnet wird, enthält also neben der Lage des COM einen Term
+proportional zu dessen Beschleunigung. Eine "statische" Deutung des Moments als Lage des
+COM kann die Verschiebung des COM daher deutlich überschätzen: Am mechanischen Modell war
+das Moment bei harmonischer Schwankung etwa doppelt so groß wie das statische Moment bei
+gleicher Auslenkung, und der dynamische Anteil wuchs mit dem Quadrat der Frequenz
+[@geursen1976, Abb. 6–8]. Das Modell beschreibt die anteroposteriore Richtung; seine
+Anwendbarkeit auf seitliche Bewegungen ist nach den Autoren noch zu prüfen.
+
+**2. Impulssatz (Scherkraft).** Unabhängig vom Pendelmodell ist die horizontale
+Bodenreaktionskraft (Scherkraft) $F_x$ gleich Masse mal horizontaler Beschleunigung des
+COM. @breniere1986 nutzen diese Beziehung (nach den Newtonschen Gleichungen ist die horizontale
+Bodenreaktionskraft gleich Masse mal Beschleunigung des Schwerpunkts) und bestimmen
+Geschwindigkeit und Weg des Schwerpunkts durch Integration der anteroposterioren
+Bodenreaktionskraft – allerdings beim Gangbeginn, nicht im ruhigen Stand. @winter1995
+beschreibt das Vorgehen für AP- und ML-Richtung: Die Scherkräfte geteilt durch die
+Körpermasse ergeben die Beschleunigung des COM, ihr zweifaches Integral dessen Bahn:
+
+$$\ddot x_\text{COM} = \frac{F_x}{m} .$$
+
+**Folgerung für den Sensor an L5.** Die Kraftmessplatte bestimmt die Beschleunigung des COM
+also indirekt, über die Scherkraft oder über die Differenz COP − COM. Ein
+Beschleunigungssensor misst sie direkt, und zwar an seinem Befestigungspunkt. Bewegt sich
+dieser Punkt parallel zum COM, hat er dieselbe Verschiebung, Geschwindigkeit und
+Beschleunigung wie der COM; der Fehler beschränkt sich auf Änderungen der Lage des Punktes
+relativ zum COM [@moenilssen2002]. Ein Sensor in Höhe L5, nahe am COM, misst daher
+näherungsweise dieselbe Größe, die die Kraftmessplatte über die Scherkraft oder über
+COP − COM liefert. Gegenüber der zweifachen Ableitung von Positionsdaten entfällt
+zudem die Verstärkung des Rauschens durch das Differenzieren [@moenilssen2002].
+
+**Grenzen.** Die Gleichwertigkeit gilt für die Beschleunigung, nicht für die üblichen
+Kennwerte: COP-Maße beschreiben einen Weg (mm), die Maße dieses Pakets eine Beschleunigung
+(m/s²). Sie gilt nur so weit, wie (a) der Körper als invertiertes Pendel schwankt –
+@winter1995 leitet das Modell für die Sprunggelenkstrategie her; bei Hüftstrategie und in
+mediolateraler Richtung (Laden und Entlasten der Beine über die Hüftabduktoren) ändert sich
+das Modell; @geursen1976 erweitern es auf Sprunggelenk und Hüfte, aber nur für gleichphasige
+Bewegung beider Segmente und für die AP-Richtung –, (b) sich der Sensor parallel zum COM bewegt und (c) die Neigung des Sensors
+korrigiert ist (@sec-achsen). @moenilssen2002 halten fest, dass der Zusammenhang zwischen der
+Beschleunigung über L3 und der Differenz COM − COP von der Nähe der Strategie zum
+invertierten Pendel abhängt, und fordern Methodenvergleiche.
+
+### Empirische Übereinstimmung
+
+@mayagoitia2002 setzten einen triaxialen Beschleunigungsmesser am Rücken in ungefährer
+Höhe des Gesamtkörperschwerpunkts ein und maßen gleichzeitig auf der Kraftmessplatte: In
+15 von 20 Vergleichen unterschieden beide Verfahren die Testbedingungen gleich, in vier
+weiteren erkannte nur der Beschleunigungsmesser einen Unterschied, in einem nur die
+Kraftmessplatte. Die Absolutwerte beider Verfahren sind nach den Autoren nicht direkt
+vergleichbar, die Maße folgen aber von Bedingung zu Bedingung demselben Verlauf.
+@moenilssen2002 maßen mit einem Sensor über L3, nahe dem COM im ruhigen Stand, und
+zeigten, dass die Rumpfbeschleunigung Bedingungen unterschiedlicher Schwierigkeit sowie
+junge und ältere Personen unterscheidet – allerdings erst nach Korrektur der
+Sensorneigung (siehe @sec-achsen).
+
+Empirisch korrelieren Schwankungsmaße aus der Beschleunigung in Höhe L5 mit den gleichen
+Maßen der Kraftmessplatte: bei @mancini2012 z. B. RMS r = 0,74, Fläche r = 0,68,
+Medianfrequenz r = 0,86 (Sensor an L5, Tiefpass 3,5 Hz); bei @neville2015 der RMS der
+Beschleunigung mit der Kraftmessplatte r = 0,79 und mit der Starrkörperkinematik des
+Segments L4/L5 r = 0,88 (Sensor an L5, Tiefpass 20 Hz). @mancini2011 folgern, dass ein
+Beschleunigungsmesser am unteren Rücken Beeinträchtigungen der Haltungskontrolle
+mindestens so gut erkennt wie die Kraftmessplatte. @whitney2011 fanden für die
+Beschleunigung am Becken und den COP in jeder Bedingung des Sensory Organization Test
+signifikante Zusammenhänge (bei fast allen Kombinationen einzelner und gemittelter
+Versuche) und argumentieren mit @winter1995, dass die Beckenbeschleunigung die Bewegung
+des COM besser annähert als der COP. Die Übereinstimmung ist hoch, aber nicht vollständig:
+COP und COM sind verschiedene Größen, und die Person schwankt nicht streng als
+invertiertes Pendel [Anteile der Hüftstrategie, @mancini2012; @winter1995]. Die Maße
+beider Verfahren sind daher vergleichbar, aber nicht austauschbar.
+
+## Versuchsablauf {#sec-versuch}
+
+Anleitung für Messungen, die mit diesem Paket ausgewertet werden. Die Bedingungen selbst
+(z. B. Fußstellung, Augen offen oder geschlossen, Untergrund, Zusatzaufgabe) legt das
+jeweilige Studienprotokoll fest; sie müssen für alle Personen gleich durchgeführt und
+gleich benannt werden.
+
+1. **Sensor vorbereiten.** Sensor laden und mit der Aufnahme-App verbinden. Xsens DOT
+   (Einstellungen wie im vorliegenden Datensatz): Messmodus mit Orientierung und freier
+   Beschleunigung (*Sensor fusion Mode – Complete (Quaternion)*, Spalten `Quat_W/X/Y/Z`
+   und `FreeAcc_X/Y/Z`), Ausgaberate 60 Hz, Filterprofil *General* (laut Handbuch die
+   Standardeinstellung für mäßige Dynamik und ein homogenes Magnetfeld) [@movella2023].
+   Bei anderen IMUs die Orientierung (Quaternion oder Euler-Winkel) mit aufzeichnen,
+   sonst ist keine Neigungskorrektur möglich (@sec-achsen).
+2. **Sensor befestigen.** Am Rücken in Höhe L5, mittig über der Wirbelsäule, mit einem
+   fest anliegenden Gurt [vgl. @mayagoitia2002, Gurt eng um den Rumpf, Sensor mittig am
+   Rücken in Höhe des Körperschwerpunkts]. Ausrichtung: Sensor-x vertikal (ob nach oben
+   oder unten, wird erkannt), Sensor-z nach hinten (vom Rücken weg), Sensor-y
+   mediolateral; die Lage der Achsen am Gehäuse zeigt das Handbuch des Sensors
+   [@movella2023, Abbildung 12]. Den Sensor möglichst senkrecht anbringen; Neigungen bis
+   45° werden erkannt und korrigiert, stärkere Neigungen führen zu einem Fehler.
+3. **Person positionieren.** Ruhiger Stand, Arme hängen seitlich, Blick geradeaus auf
+   einen Fixpunkt [@prieto1996; @mayagoitia2002]. Fußstellung und weitere Vorgaben nach
+   Studienprotokoll.
+4. **Aufnehmen.** Mindestens 30 s je Versuch aufzeichnen; ausgewertet werden die mittleren
+   25 s, sodass Beginn und Ende der Aufnahme (Start, Stopp, Einschwingen) nicht eingehen
+   [vergleichbar @prieto1996: 30 s aufgezeichnet, die letzten 20 s ausgewertet]. Die
+   Person steht während der Aufnahme möglichst ruhig, ohne zu sprechen. Zwischen den
+   Versuchen eine Pause einplanen [bei @prieto1996 etwa zwei Minuten im Sitzen].
+5. **Speichern und benennen.** Je Aufnahme ein Ordner oder eine Datei nach dem Schema
+   `PN_Bedingung`, z. B. `VP1_Boden/` (so speichert die Xsens-DOT-App, Dateiname
+   `Xsens DOT_<Zeitstempel>.csv`) oder `VP1_Boden.csv` (@sec-namen). Kennungen und
+   Bedingungen immer gleich schreiben (auch Groß-/Kleinschreibung); der Report zeigt die
+   Häufigkeiten, damit Schreibfehler auffallen.
+6. **Verworfene Messungen** (Fehlstart, Abbruch, Störung) nicht löschen, sondern in einen
+   Unterordner `dropOut` verschieben; sie werden bei der Auswertung übersprungen. Die
+   Wiederholung erhält den regulären Namen.
+7. **Auswerten.** `uv run imubalancepy <ordner> --out output`; im Report die Hinweise zu
+   Namen und die Ausschlussvorschläge prüfen (@sec-optionen).
+
+## Rohdaten
+
+Das Paket ist allgemein für IMUs ausgelegt. Verwendet werden je Probe:
+
+- Orientierung (für die Neigungskorrektur erforderlich): Quaternion (w, x, y, z,
+  `Quat_W/X/Y/Z`), Sensor- → Erdsystem, Erdsystem als Rechtssystem mit nach oben zeigender
+  z-Achse (Xsens: ENU); ersatzweise Euler-Winkel Roll, Nick, Gier in Grad (Standard
+  `Euler_X/Y/Z`, anpassbar über `euler_cols`) in der Xsens-Konvention [ZYX-Folge,
+  @movella2023, Tabelle 10] (Funktion `euler_to_quat`). Andere Lageangaben (z. B.
+  Rotationsmatrizen) wandelt ein eigener Reader in ein Quaternion um.
+- Beschleunigung: mit Orientierung entweder die freie Beschleunigung im Erdsystem (ohne
+  Erdbeschleunigung, z. B. `FreeAcc_X/Y/Z` der Xsens DOT) oder die Beschleunigung im
+  Sensorsystem (`Acc_X/Y/Z`); ohne Orientierung nur `Acc_X/Y/Z` (einschließlich
+  Erdbeschleunigung).
+- optional ein Paketzähler zum Ergänzen fehlender Pakete.
+
+Einlesen: `read_dot_csv` für die CSV-Exporte der Xsens-DOT-App (11 Kopfzeilen, Zeit aus
+`SampleTimeFine` in µs mit Überlauf des 32-Bit-Zählers). Laut Handbuch ist `FreeAcc` die
+Beschleunigung im lokalen Erdsystem (ENU: x Ost, y Nord, z oben) ohne Erdbeschleunigung,
+das Quaternion (W, X, Y, Z) die Orientierung des Sensorsystems gegenüber dem Erdsystem;
+beide Systeme sind Rechtssysteme [@movella2023]. Die Drehrichtung des Quaternions
+(Sensor → Erde) nennt das Handbuch nicht ausdrücklich; sie wurde an den Daten geprüft: In
+allen 75 Aufnahmen liegt die x-Achse damit eindeutig vertikal (|Komponente| ≥ 0,91). Laut
+Handbuch tastet die DOT intern mit 800 Hz ab und gibt über eine Strapdown-Integration mit
+60 Hz aus [@movella2023].
+
+Andere Sensoren: `read_imu_csv` liest allgemeine CSV-Dateien (eine Zeile je Probe) und ordnet
+die Spalten den obigen Namen zu; die Abtastrate wird angegeben oder aus einer Zeitspalte
+bestimmt. Auf der Kommandozeile z. B.
+
+```bash
+imubalancepy daten --out ergebnisse --format csv --fs 100 \
+  --columns Quat_W=qw Quat_X=qx Quat_Y=qy Quat_Z=qz FreeAcc_X=ax FreeAcc_Y=ay FreeAcc_Z=az
+```
+
+Weitere Optionen: `--time-col`, `--time-unit`, `--csv-sep`, `--decimal`, `--skiprows`.
+Andere Formate liest ein eigener Reader, der ein DataFrame mit diesen Spalten liefert
+(`analyze_recording(path, reader=...)` bzw. `analyze_data(data, fs)`). Die Schwellen des
+Ausschlussvorschlags und die Prüfung der Drehrichtung beruhen auf Xsens-DOT-Daten mit
+60 Hz; bei anderen Sensoren sollten sie an eigenen Daten geprüft werden.
+
+## Aufnahmen, Namen und verworfene Messungen {#sec-namen}
+
+`analyze_folder` wertet alle Dateien eines Ordners rekursiv aus (Standard `*.csv`).
+
+- **Verworfene Messungen:** Unterordner mit dem Namen `dropOut` werden immer mit ihrem
+  ganzen Inhalt übersprungen, unabhängig von Groß- und Kleinschreibung (`dropout`,
+  `DropOut` usw.). Weitere Unterordner lassen sich mit `exclude` überspringen.
+- **Schema PN_Bedingung:** Der Name einer Aufnahme (`recording`) beginnt mit der Kennung
+  der Person (PN, z. B. `VP1`), danach folgt nach dem ersten `_` die Bedingung
+  (`VP1_Boden` → `participant` = `VP1`, `condition` = `Boden`). Weitere `_` gehören zur
+  Bedingung; fehlt das Trennzeichen, bleibt die Bedingung leer. Anderes Trennzeichen mit
+  `name_sep` bzw. `--sep`. Die Bedingungen werden nicht weiter gedeutet.
+- **Ordner- oder Dateiname** (`name_from`, Kommandozeile `--name-from`):
+  - `"folder"`: Der Ordner der Datei trägt den Namen (`VP1_Boden/Xsens DOT_….csv`; so
+    speichert die Xsens-DOT-App).
+  - `"file"`: Der Dateiname ohne Endung trägt den Namen (`Messungen/VP1_Boden.csv` oder
+    `2026-12-16/VP1_Boden.csv`).
+  - `"auto"` (Standard, `detect_name_source`): Für beide Quellen wird gezählt, wie oft
+    dieselbe Bedingung bei mehreren Personen vorkommt (Summe der Personen je Bedingung,
+    nur Bedingungen mit mindestens zwei Personen). Das Schema PN_Bedingung wiederholt
+    Bedingungen über Personen hinweg, automatisch vergebene Namen wie
+    `Xsens DOT_<Zeitstempel>` oder Datumsordner tun das nicht. Gewählt wird die Quelle
+    mit der höheren Zahl, bei Gleichstand der Ordnername. Die Entscheidung gilt für den
+    ganzen Datensatz und steht in der Spalte `name_source` und im Report.
+  - Liegt eine Datei direkt im Eingabeordner, wird immer ihr Dateiname verwendet.
+- **Prüfung auf Schreibfehler:** Der Report zeigt die Häufigkeiten der Bedingungen, die
+  Anzahl der Personen und Hinweise auf seltene Bedingungen
+  (weniger als halb so oft wie die häufigste), Schreibvarianten (nur Groß-/Kleinschreibung
+  oder Leerzeichen verschieden), doppelte Kombinationen und fehlende Bedingungen je Person. Listen je Person stehen
+  nicht im Report (bei großen Stichproben zu lang), sondern in der Ergebnistabelle.
+
+## Ablauf (`analyze_data`)
+
+1. **Fehlende Pakete** (`fill_missing_samples`): Paketzähler linearisieren (Überlauf bei der
+   nächsten Zweierpotenz), alle Messwerte mit kubischem Spline (Randbedingung not-a-knot)
+   auf ein lückenloses Raster interpolieren, Quaternionen nachnormieren. Jede Aufnahme
+   wird ausgewertet; der Umfang der Ergänzung wird protokolliert und ein Ausschluss
+   vorgeschlagen (@sec-ausschluss).
+2. **Freie Beschleunigung**: Liegt nur `Acc` vor, wird sie mit `q (0, a) q⁻¹` ins
+   Erdsystem gedreht und die Normfallbeschleunigung (9,80665 m/s²) abgezogen.
+3. **Körperachsen** (@sec-achsen).
+4. **Tiefpass** (`lowpass`, @sec-tiefpass): Butterworth 5. Ordnung, nullphasig (vorwärts
+   und rückwärts gefiltert, ungerade Spiegelung am Rand), über die ganze Aufnahme;
+   Standard 3,5 Hz.
+5. **Hochpass** (`highpass`, @sec-gleichanteil): Butterworth 2. Ordnung, nullphasig, über
+   die ganze Aufnahme; Standard 0,1 Hz. Entfernt Gleichanteil und Drift.
+6. **Analysefenster** (`middle_window`): mittlere 25 s; kürzere Aufnahmen ganz
+   (`window_complete = False`).
+7. **Kennwerte** (`balance_parameters`, @sec-kennwerte; im Fenster wird der Mittelwert
+   abgezogen, `detrend`); oberes Band aus der ungefilterten Beschleunigung
+   (`band_parameters`, @sec-tiefpass).
+
+## Körperachsen und Neigungskorrektur {#sec-achsen}
+
+Körpersystem mit **vertikal + oben, mediolateral + links, anteroposterior + hinten**. Am
+Sensor zeigt x vertikal, y mediolateral und z nach hinten (vom Rücken weg); andere
+Zuordnungen über `axes`. Die z-Achse zeigt durch die Befestigung immer nach hinten.
+
+- **Mit Neigungskorrektur (Standard, `frame="horizontal"`)**, nur mit Orientierung
+  (`to_horizontal_frame`): vertikal = Lotrichtung des Erdsystems; anteroposterior =
+  mittlere horizontale Richtung der Sensor-z-Achse über die Aufnahme (feste
+  Blickrichtung wie die festen Achsen einer Kraftmessplatte); mediolateral =
+  AP × vertikal (links). Die freie Beschleunigung im Erdsystem wird auf diese Achsen
+  projiziert; die Neigung des Sensors geht damit nicht in ML und AP ein. @moenilssen1998
+  und @moenilssen2002 transformieren die Rumpfbeschleunigung aus demselben Grund in ein
+  horizontal-vertikales System und empfehlen diese Korrektur ausdrücklich; ohne sie war
+  die Sensitivität im ruhigen Stand unzureichend. Sie schätzen die Neigung aus der
+  mittleren Beschleunigung und nehmen sie als konstant an; mit der Orientierung wird die
+  Lotrichtung dagegen für jede Probe berücksichtigt. `heading_consistency` ist die Länge
+  der gemittelten horizontalen Projektion der z-Achse (1 = Sensor-z waagerecht und
+  gleichbleibende Richtung; < 0,7 → Fehler).
+- **Ohne Neigungskorrektur (`frame="sensor"`)** (`body_axes`, `to_body_frame`): Achsen
+  des Sensors. Ob x nach oben oder unten zeigt, wird aus der Orientierung bestimmt
+  (Mittel der vertikalen Komponente der x-Achse im Erdsystem, `vertical_alignment`;
+  Betrag < 0,7, also Neigung über 45°, → Fehler). Die Richtung von y folgt daraus, weil
+  Sensor- und Körpersystem Rechtssysteme sind: x oben → y links, x unten → y rechts. Die
+  Blickrichtung im Erdsystem ist unbekannt, deshalb lässt sich y nicht unmittelbar aus
+  der Orientierung ablesen. Bei geneigtem Sensor enthalten ML und AP Anteile der
+  vertikalen Beschleunigung.
+- **Ohne Orientierung** ist nur `frame="sensor"` möglich (`body_axes_from_gravity`): Die
+  Richtung der vertikalen Achse folgt aus der mittleren Beschleunigung (ein ruhender
+  Beschleunigungsmesser misst +g nach oben), die Erdbeschleunigung wird durch Abzug des
+  Mittelwerts je Achse entfernt [Annahme konstanter Neigung wie im ersten Schritt bei
+  @moenilssen1998]. `frame="horizontal"` löst ohne Orientierung einen Fehler aus.
+
+Immer ausgegeben werden `vertical_alignment` und `sensor_tilt_deg` (Neigung der
+vertikalen Sensorachse gegen die Lotrichtung). In den vorliegenden DOT-Daten zeigt x
+durchweg nach unten, die Neigung beträgt 4–24° (Median 10°). Die Korrektur verändert die
+Kennwerte im Mittel um wenige Prozent, in einzelnen Aufnahmen `rms_ap` aber um bis zu
+etwa ±30 % (3,5 Hz). Die horizontalen Maße `rms_2d`, `path_velocity_2d` und `jerk`
+hängen nicht von der Blickrichtung ab.
+
+## Tiefpass {#sec-tiefpass}
+
+Standard ist ein Butterworth-Tiefpass 5. Ordnung mit 3,5 Hz; andere Grenzfrequenzen über
+`lowpass_hz` (Kommandozeile `--lowpass`), `None` bzw. `0` = ungefiltert.
+
+### Literatur
+
+@mancini2011 und @mancini2012 filterten die Beschleunigung an L5 mit 3,5 Hz (Begründung
+dort: Tremor bei Parkinson) und validierten die Maße so gegen die Kraftmessplatte;
+@prieto1996 filterten den COP mit 5 Hz; @neville2015 nutzten 20 Hz. @moenilssen2002
+filterten nicht tief, sondern entfernten nur langsame Trends (quadratisch bzw. gleitender
+Mittelwert über 2 s); die Unterschiede zwischen Bedingungen blieben erhalten bzw. wurden
+deutlicher. Sie folgern, dass die schnelleren Anteile diskriminierende Information
+enthalten, und raten von aggressiver Tiefpassfilterung ab; ein Frequenzband nennen sie
+nicht.
+
+### Befund in eigenen Messungen {#sec-befund-5-7hz}
+
+Ausgewertet wurden 70 Aufnahmen von 25 Personen (Xsens DOT an L5, alle auf einem
+Balance-Kreisel unter drei Dual-Task-Bedingungen; ohne Aufnahmen mit Ausschlussvorschlag;
+mittlere 25 s). Langsamer Anteil und oberes Band wurden gleich bestimmt: als RMS aus dem
+Spektrum der ungefilterten Beschleunigung (Welch, ohne Mittelwert) im Band 0,1–3,5 Hz bzw.
+4–9 Hz. Die Berechnung im Einzelnen beschreibt eine eigene, nicht veröffentlichte
+Detailauswertung.
+
+- **Maximum bei 5–7 Hz** in praktisch allen Aufnahmen, vor allem mediolateral (RMS
+  4–9 Hz, Median je Bedingung: ML 0,16–0,21 m/s², AP 0,05–0,07 m/s²). Mit 20 Hz statt
+  3,5 Hz entfallen im Median etwa 70 % der Leistung der ML-Beschleunigung auf diesen
+  Bereich; er bestimmt dann RMS, Pfad und JERK, und die Rangfolge der Aufnahmen stimmt
+  zwischen beiden Filtern nur mäßig überein (Spearman ρ = 0,71–0,79).
+- **Personentypisch:** Die Rangfolge der Personen im oberen Band ist über die Bedingungen
+  hinweg stabil (ρ = 0,77–0,86 zwischen je zwei Bedingungen), die Frequenz des Maximums
+  weniger (ρ = 0,22–0,64).
+- **Mit der Schwankung gekoppelt:** Schwankt eine Person in einer Bedingung langsam
+  stärker als in ihren anderen Bedingungen, ist meist auch das obere Band größer
+  (personenzentrierte Werte, ρ = 0,57 ML, 0,56 AP).
+- **Echte Bewegung, aber klein:** Die ML-Beschleunigung im oberen Band ist kohärent mit der
+  Winkelbeschleunigung um die AP-Achse (Kohärenz im Median 0,53–0,61, im langsamen Bereich
+  0,31–0,39). Die Drehung beträgt nur etwa 0,02–0,03° und der Weg etwa 0,12–0,17 mm
+  (RMS; Weg aus dem Spektrum mit P~x~ = P~a~ / (2πf)^4^).
+- **Weniger empfindlich für die Bedingung:** In den beiden Bedingungen mit stärkerer
+  Schwankung war das obere Band je Person im Median um den Faktor 1,16–1,25 größer als in
+  der dritten, der langsame Anteil um den Faktor 1,39–1,56.
+
+- **Nebenbefund Gleichanteil:** Die tiefpassgefilterte Beschleunigung hatte im Fenster einen
+  Mittelwert von im Median 0,06 m/s² (ML) bzw. 0,05 m/s² (AP); seither werden Gleichanteil
+  und Drift vor den RMS-Maßen mit einem Hochpass entfernt (@sec-gleichanteil).
+
+**Deutung:** Wahrscheinlich eine echte, schnelle Ausgleichsbewegung im System aus Person
+und Kreisel und keine Störung des Sensors; der Körperschwerpunkt verlagert sich dabei aber
+kaum. Ob sie eine Strategie der Person, eine Eigenschwingung von Person und Kreisel oder
+eine Schwingung der Befestigung ist, lässt sich mit diesen Daten nicht trennen; Messungen
+auf festem Boden und ein zweiter Sensor auf dem Kreisel fehlen. Ohne den Kreisel ist
+offen, ob der Anteil überhaupt auftritt.
+
+### Folgerung für die Auswertung
+
+Ziel der Schwankungsmaße ist die Bewegung des COM. Dafür bleibt 3,5 Hz Standard: Diese
+Grenzfrequenz ist für die Sensorposition gegen die Kraftmessplatte validiert
+[@mancini2012], und ein höherer Tiefpass ließe den personentypischen schnellen Anteil die
+Maße bestimmen. Der schnelle Anteil wird nicht verworfen, sondern getrennt beschrieben: RMS
+und Frequenz des Maximums im oberen Band aus der ungefilterten Beschleunigung (`hf_band`,
+Standard 4–9 Hz; @tbl-kennwerte). Die Bandgrenzen beruhen auf diesen Daten, nicht auf
+Literatur; die Untergrenze liegt über der Grenzfrequenz des Tiefpasses. Ob das obere Band
+Gruppen oder Bedingungen unterscheidet, ist für die jeweilige Fragestellung zu prüfen.
+
+## Gleichanteil und Drift (Hochpass) {#sec-gleichanteil}
+
+Die freie Beschleunigung sollte um null schwanken. Bei einem kleinen Fehler der geschätzten
+Lotrichtung φ enthält sie aber einen Gleichanteil von etwa g · sin φ, und langsame
+Verlagerungen ändern die Neigung des Sensors und erzeugen eine Drift. In eigenen Messungen
+betrug der Gleichanteil im Median 0,06 m/s² (ML) und 0,05 m/s² (AP), entsprechend etwa
+0,5°. @moenilssen2002 sehen in der Drift durch langsame, möglicherweise gewohnheitsmäßige
+Verlagerungen eine Störung, die nicht mit der Gleichgewichtsregelung zusammenhängen muss,
+und empfehlen, Neigung und Drift vor Maßen im Zeitbereich zu entfernen; zugleich halten sie
+für möglich, dass langsame Schwankung Teil einer Strategie ist, das Gleichgewichtssystem
+mit wechselnden Reizen zu versorgen. Sie entfernten die Drift als quadratischen Trend über
+die Aufnahme (nach ihrer Angabe über 30 s etwa ein Hochpass von 0,016 Hz, unter der
+Annahme, dass die Parabel eine halbe Schwingung darstellt) oder als gleitenden Mittelwert
+über 2 s.
+
+**Standard: Hochpass 0,1 Hz.** Die Beschleunigung wird nach dem Tiefpass mit einem
+Butterworth-Hochpass 2. Ordnung mit 0,1 Hz gefiltert (`highpass`; nullphasig, über die
+ganze Aufnahme vor dem Ausschneiden des Fensters); im Fenster wird danach nur noch der
+Mittelwert abgezogen (`detrend="mean"`). Zusammen mit dem Tiefpass ergibt sich ein
+Bandpass 0,1–3,5 Hz. Anders als beim Polynom, dessen Wirkung von der Fensterlänge abhängt,
+sind Grenzfrequenz und Dämpfung bekannt. Die Grenze von 0,1 Hz ist eine eigene Festlegung;
+eine Quelle zu genau dieser Grenze für die Rumpfbeschleunigung im Stand liegt nicht vor.
+Sie muss deutlich über dem Kehrwert der Aufnahmedauer liegen (bei rund 30 s also über
+0,03 Hz): Sonst passt keine ganze Schwingung in die Aufnahme, und die Einschwingvorgänge
+an den Rändern reichen ins Fenster. Der Hochpass entfernt auch echte, sehr langsame
+Schwankung unter 0,1 Hz. Gleichanteil und entfernter Anteil werden als `mean_ml`,
+`mean_ap` und `drift_ml`, `drift_ap` ausgegeben.
+
+**Option: quadratischer Trend.** `highpass_hz=None, detrend="quadratic"` (Kommandozeile
+`--highpass 0 --detrend quadratic`) bildet das Vorgehen von @moenilssen2002 nach, etwa
+zum Vergleich mit Studien, die so ausgewertet haben. `detrend="linear"` entfernt nur einen
+linearen Trend, `detrend=None` nichts.
+
+@tbl-gleichanteil vergleicht die Verfahren an eigenen Messungen (70 Aufnahmen von
+25 Personen auf einem Balance-Kreisel, drei Dual-Task-Bedingungen, mittlere 25 s). Ohne
+Bereinigung macht der Gleichanteil einen großen Teil des RMS aus, und die Unterschiede
+zwischen den Bedingungen werden kleiner. Hochpass 0,1 Hz und quadratischer Trend liefern
+nahezu dieselben Werte; 0,2 Hz ändert wenig. Bei 0,02 Hz werden die Werte durch die
+Einschwingvorgänge größer als ganz ohne Hochpass, und die Rangfolge der Aufnahmen weicht
+deutlich ab.
+
+| Verfahren | RMS ML, Referenz (m/s²) | Faktor Bedingung 2 (*p*) | Faktor Bedingung 3 (*p*) | ρ zum quadratischen Trend |
+|:----------------------------|:---------------|:-------------------|:-------------------|:---------------|
+| ohne Bereinigung | 0,118 | 1,18 (0,050) | 1,16 (0,029) | 0,80 |
+| nur Mittelwert | 0,089 | 1,27 (0,009) | 1,32 (0,009) | 0,89 |
+| quadratischer Trend [@moenilssen2002] | 0,060 | 1,49 (< 0,001) | 1,56 (< 0,001) | 1 |
+| Hochpass 0,1 Hz (Standard) | 0,060 | 1,48 (0,001) | 1,57 (0,001) | 0,96 |
+| Hochpass 0,2 Hz | 0,055 | 1,53 (< 0,001) | 1,65 (< 0,001) | 0,99 |
+| Hochpass 0,02 Hz | 0,139 | 1,58 (0,029) | 1,48 (0,082) | 0,63 |
+
+: Entfernen von Gleichanteil und Drift im Vergleich (`rms_ml`) {#tbl-gleichanteil}
+
+*Anmerkung.* Referenz = Bedingung mit der geringsten Schwankung (Median der Aufnahmen).
+Faktor = Median des Verhältnisses je Person zur Referenz (*n* = 21 Personen mit beiden
+Aufnahmen), *p* aus dem Wilcoxon-Vorzeichen-Rang-Test der logarithmierten Verhältnisse.
+ρ = Spearman-Korrelation über alle Aufnahmen. Tiefpass jeweils 3,5 Hz.
+
+## Ausschlussvorschlag {#sec-ausschluss}
+
+Alle Aufnahmen werden ausgewertet. Zusätzlich enthält das Ergebnis Angaben zu ergänzten
+Proben und einen Vorschlag zum Ausschluss (`exclusion`):
+
+- `exclude_suggested = True`, wenn im Analysefenster **mehr als 2 % der Proben ergänzt**
+  sind (`fraction_interpolated_window`) **oder eine Lücke länger als 0,1 s** ist
+  (`max_gap_window_s`); `exclude_reason` nennt die verletzten Kriterien.
+- Schwellen als Argumente `max_fraction`, `max_gap` (Kommandozeile `--max-fraction`,
+  `--max-gap`); ein unvollständiges Fenster kann mit `require_complete=True` als weiterer
+  Grund gelten (Standard nicht, weil die Kennwerte auf die Dauer bezogen sind).
+- Mit Hochpass außerdem, wenn die Aufnahme **weniger als zwei Schwingungen der
+  Grenzfrequenz** dauert (`min_highpass_cycles`, Standard 2; bei 0,1 Hz also unter 20 s):
+  Dann reichen die Einschwingvorgänge des Hochpasses ins Fenster (@sec-gleichanteil). Die
+  Schwelle ist eine eigene Festlegung aus den Daten in @tbl-gleichanteil: Mit 0,1 Hz
+  (Aufnahmen von 28–36 s, also etwa 3 Schwingungen) stimmten die Werte mit dem
+  quadratischen Trend überein, mit 0,05 Hz (etwa 1,6 Schwingungen) schon weniger, mit
+  0,02 Hz nicht mehr.
+
+Begründung (Simulation an den 69 lückenlosen DOT-Aufnahmen, 60 Hz): In jedes
+Analysefenster wurden Lücken von 0,05–1 s Länge mit einem Anteil von 1–15 % gelegt, wie
+oben ergänzt und die Kennwerte mit dem Original verglichen (je Kombination 138
+Wiederholungen). Entscheidend ist die Länge der Lücken: Der kubische Spline schwingt über
+längere Lücken über, RMS und JERK werden dann überschätzt (Lücken von 0,25 s bei 5 %
+Anteil: 95. Perzentil des Fehlers von `rms_2d` 54 % bei 3,5 Hz, 14 % bei 20 Hz). Bei
+Lücken bis 0,1 s und höchstens 2 % Anteil blieb das 95. Perzentil des Fehlers von RMS und
+mittlerer Geschwindigkeit bei 3,5 Hz unter 6 % (20 Hz: unter 3 %); JERK reagiert
+empfindlicher (bis 16 % bzw. 3 %). Die Schwellen gelten für diese Daten (60 Hz); bei
+anderen Sensoren oder Abtastraten ggf. neu prüfen. Im vorliegenden Datensatz betrifft der
+Vorschlag zwei Aufnahmen (10,7 % bzw. 14,3 % ergänzt, Lücken bis 0,68 s).
+
+## Kennwerte {#sec-kennwerte}
+
+Aus der gefilterten Beschleunigung im Körpersystem; "horizontal" = ML und AP (mit
+Neigungskorrektur die wahre Horizontale). Die Maße folgen den von @mancini2012 für die
+Beschleunigung in Höhe L5 empfohlenen Zeitbereichsmaßen (RMS, Pfad/mittlere
+Geschwindigkeit, JERK). RMS und mittlere Geschwindigkeit sind auf die Beschleunigung
+übertragene COP-Maße nach @prieto1996: dort "rms distance" (RMS des Abstands vom
+Mittelwert) und "mean velocity" (Summe der Abstände aufeinanderfolgender Punkte geteilt
+durch die Analysedauer). Wie die "rms distance" beziehen sich die RMS-Maße nicht auf null;
+Gleichanteil und langsame Drift werden vorher entfernt (@sec-gleichanteil). Pfad und JERK
+hängen davon kaum ab. @tbl-kennwerte fasst die Definitionen zusammen.
+
+| Spalte | Definition | Einheit |
+|:-----------------|:-------------------------------------------------------|:--------|
+| `mean_ml`, `mean_ap` | Mittelwert je Richtung im Fenster vor dem Hochpass (Gleichanteil) | m/s² |
+| `drift_ml`, `drift_ap` | RMS des entfernten langsamen Anteils um seinen Mittelwert (Drift) | m/s² |
+| `rms_3d` | RMS des 3D-Betrags nach Hochpass | m/s² |
+| `rms_2d` | RMS des horizontalen Betrags nach Hochpass | m/s² |
+| `rms_ml`, `rms_ap` | RMS je Richtung nach Hochpass | m/s² |
+| `path_velocity_2d` | Σ ‖Δa_horizontal‖ / Dauer ["normalized path length", @whitney2011] | m/s³ |
+| `path_velocity_3d` | Σ ‖Δa‖ / Dauer | m/s³ |
+| `jerk` | ½ ∫ (da_AP/dt)² + (da_ML/dt)² dt / Dauer [@mancini2011; @mancini2012], auf die Dauer bezogen | m²/s⁶ |
+| `jerk_magnitude` | ½ ∫ (d‖a_horizontal‖/dt)² dt / Dauer | m²/s⁶ |
+| `rms_hf_ml`, `rms_hf_ap` | RMS der ungefilterten Beschleunigung im oberen Band (`hf_band`) je Richtung | m/s² |
+| `peak_freq_ml`, `peak_freq_ap` | Frequenz des Maximums im oberen Band je Richtung | Hz |
+
+: Kennwerte der Körperschwankung {#tbl-kennwerte}
+
+*Anmerkung.* Dauer = (n − 1) / fs. Ableitungen als Differenzenquotient, Integral mit der Trapezregel.
+Die Normierung auf die Dauer macht Aufnahmen unterschiedlicher Länge vergleichbar; sie
+verändert die Werte gegenüber @mancini2012 um den Faktor 1/Dauer. JERK gilt als Maß der
+Glattheit der Schwankung bzw. der Häufigkeit aktiver Korrekturen [@mancini2011]. Die
+Werte des oberen Bands stammen aus dem Leistungsdichtespektrum nach Welch (Segmente von
+256 Proben, Hann-Fenster, 50 % Überlappung) der ungefilterten Beschleunigung im selben
+Fenster; sie gehen nicht in die übrigen Maße ein (Begründung in @sec-tiefpass).
+
+## Installation {#sec-installation}
+
+Voraussetzung ist Python ab Version 3.11. Für den Report (HTML, PDF) wird zusätzlich
+[Quarto](https://quarto.org) benötigt; ohne Quarto funktionieren Auswertung und
+Ergebnistabelle. Das Paket lässt sich auf drei Wegen installieren:
+
+1. **Aus einer Wheel-Datei.** Jede Version liegt als Datei
+   `imubalancepy-<version>-py3-none-any.whl` im Ordner `wheels/` des Repositorys und bei
+   den Releases (<https://github.com/danielhamacher/IMUBalancePy/releases>) und kann ohne Zugang zu
+   GitHub weitergegeben werden. Sie läuft unter Windows, macOS und Linux; die
+   Abhängigkeiten lädt pip von PyPI.
+
+   ```bash
+   pip install imubalancepy-1.0.0-py3-none-any.whl
+   ```
+
+2. **Direkt aus GitHub**, wahlweise in einer festen
+   Version:
+
+   ```bash
+   pip install "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.0"
+   ```
+
+3. **Aus einer lokalen Kopie** des Repositorys, z. B. zum Weiterentwickeln:
+   `pip install -e .` bzw. `uv sync` im Projektordner.
+
+Danach steht die Kommandozeile `imubalancepy` zur Verfügung, in Python das Paket
+`imubalancepy` (Beispiele im README). Die installierte Version zeigt
+`imubalancepy.__version__`; sie steht auch in Report und Ergebnistabelle.
+
+## Auswerteoptionen {#sec-optionen}
+
+Alle Einstellungen sind Argumente von `analyze_folder`, `analyze_data` bzw.
+`create_report`; die wichtigsten auch Optionen der Kommandozeile. Die Tabellen
+@tbl-optionen-dateien bis @tbl-optionen-ausschluss fassen sie nach Thema zusammen. Alle
+Funktionen mit Argumenten, Rückgabe und Beispielen beschreibt die Funktionsreferenz
+(`docs/funktionen.qmd`).
+
+### Dateien, Namen und Report
+
+| Option (Python / Kommandozeile) | Standard | Alternativen | Begründung |
+|:----------------------------|:-------------------|:----------------|:-------------------------------------|
+| `name_from` / `--name-from` | `auto` | `folder`, `file` | Das Schema PN_Bedingung kann im Ordner- oder im Dateinamen stehen; erkannt wird die Quelle, in der dieselben Bedingungen bei mehreren Personen vorkommen (@sec-namen). |
+| `name_sep` / `--sep` | `_` | beliebiges Zeichen | Vorgabe: Person, dann nach dem ersten Trennzeichen die Bedingung. |
+| `exclude` / `--exclude` | – (`dropOut` immer) | weitere Unterordner | Verworfene Messungen bleiben erhalten, gehen aber nicht in die Auswertung ein. |
+| `pattern` / `--pattern` | `*.csv` | anderes Dateimuster | Exporte der Xsens-DOT-App. |
+| `render` / `--no-report` | Report erzeugen | ohne Report | HTML und PDF für Dokumentation und Prüfung der Namen. |
+| `quarto` / `--quarto` | automatisch gesucht | Pfad | Quarto im `PATH`, in `QUARTO_PATH` oder in Positron/RStudio. |
+
+: Optionen zu Dateien, Namen und Report {#tbl-optionen-dateien}
+
+### Körperachsen und Datenformat
+
+| Option (Python / Kommandozeile) | Standard | Alternativen | Begründung |
+|:----------------------------|:-------------------|:----------------|:-------------------------------------|
+| `frame` / `--frame` | `horizontal` | `sensor` | Neigungskorrektur in die wahre Horizontale, empfohlen von @moenilssen2002 [Verfahren: @moenilssen1998]; `sensor` ohne Orientierungsdaten (dann einzig möglich) oder zum Vergleich (@sec-achsen). |
+| `axes` / `--axes` | `xyz` | andere Zuordnung | Befestigung mit Sensor-x vertikal, Sensor-y mediolateral, Sensor-z nach hinten; Vorzeichen werden aus der Orientierung bestimmt. |
+| `min_alignment` | 0,7 | 0–1 | Neigung der Sensorachsen bis 45°; darüber ist die Zuordnung der Achsen unsicher (Fehler statt falscher Werte). |
+| `counter_col` | `PacketCounter` | anderer Name, `None` | Fehlende Pakete werden über den Paketzähler erkannt und ergänzt [@movella2023]. |
+| `quat_cols`, `euler_cols`, `free_acc_cols`, `acc_cols` | Xsens-Namen | andere Spaltennamen | Datenformat der Xsens DOT [@movella2023]; für andere Sensoren anpassen oder eigenen Reader verwenden. |
+| `gravity` | 9,80665 m/s² | – | Normfallbeschleunigung; nur nötig, wenn statt der freien Beschleunigung die Beschleunigung im Sensorsystem vorliegt. |
+
+: Optionen zu Körperachsen und Datenformat {#tbl-optionen-achsen}
+
+### Filter und Analysefenster
+
+| Option (Python / Kommandozeile) | Standard | Alternativen | Begründung |
+|:----------------------------|:-------------------|:----------------|:-------------------------------------|
+| `lowpass_hz` / `--lowpass` | 3,5 Hz | z. B. 5 Hz, 20 Hz, `None` bzw. `0` (ungefiltert) | Für einen Sensor an L5 gegen die Kraftmessplatte validiert [@mancini2011; @mancini2012]; trennt die Schwankung vom schnellen Anteil bei 5–7 Hz, der getrennt beschrieben wird (`hf_band`, @sec-tiefpass). Andere Grenzfrequenzen in der Literatur: 5 Hz für den COP [@prieto1996], 20 Hz [@neville2015]. |
+| `lowpass_order` / `--lowpass-order` | 5 | andere Ordnung | Butterworth, vorwärts und rückwärts gefiltert (nullphasig); die steile Flanke dämpft 6 Hz bei 3,5 Hz Grenzfrequenz um etwa 49\ dB. @prieto1996 nutzten die 4. Ordnung. |
+| `hf_band` / `--hf-band` | 4–9 Hz | andere Grenzen, `None` (nicht berechnen) | Oberes Band für `rms_hf_*` und `peak_freq_*` aus der ungefilterten Beschleunigung; umfasst das Maximum bei 5–7 Hz in eigenen Messungen und liegt über dem Tiefpass (@sec-tiefpass). |
+| `highpass_hz` / `--highpass` | 0,1 Hz | andere Grenze, `None` bzw. `0` (keiner) | Entfernt Gleichanteil und Drift vor den Maßen, wie von @moenilssen2002 empfohlen; Grenze eigene, an Messdaten geprüfte Festlegung, deutlich über 1/Aufnahmedauer (@sec-gleichanteil). |
+| `highpass_order` / `--highpass-order` | 2 | andere Ordnung | Butterworth, nullphasig; Dämpfung bei der Grenzfrequenz 6\ dB. |
+| `detrend` / `--detrend` | `mean` | `quadratic`, `linear`, `None` bzw. `none` | Im Fenster vor den RMS-Maßen entfernt; `quadratic` ohne Hochpass bildet das Vorgehen von @moenilssen2002 nach (@sec-gleichanteil). |
+| `window_s` / `--window` | 25 s (Mitte) | andere Länge, `None` (ganz) | Beginn und Ende der Aufnahme gehen nicht ein; vergleichbar @prieto1996 (letzte 20 s von 30 s). |
+
+: Optionen zu Filter und Analysefenster {#tbl-optionen-filter}
+
+### Ausschlussvorschlag
+
+| Option (Python / Kommandozeile) | Standard | Alternativen | Begründung |
+|:----------------------------|:-------------------|:----------------|:-------------------------------------|
+| `max_fraction` / `--max-fraction` | 0,02 | 0–1 | Ausschlussvorschlag ab mehr als 2 % ergänzter Proben im Fenster; Simulation (@sec-ausschluss). |
+| `max_gap` / `--max-gap` | 0,1 s | Sekunden | Ausschlussvorschlag ab einer Lücke über 0,1 s; über längere Lücken schwingt der Spline über (@sec-ausschluss). |
+| `require_complete` | `False` | `True` | Kürzere Aufnahmen bleiben vergleichbar, weil die Kennwerte auf die Dauer bezogen sind. |
+| `min_highpass_cycles` | 2 | Anzahl | Ausschlussvorschlag, wenn die Aufnahme kürzer als 2 Schwingungen der Hochpass-Grenzfrequenz ist; sonst verfälschen Einschwingvorgänge das Fenster (@sec-ausschluss). |
+
+: Optionen zum Ausschlussvorschlag {#tbl-optionen-ausschluss}
+
+## Ausgabe und Report
+
+`imubalancepy <ordner> --out output` schreibt die OpenDocument-Tabelle
+`output/balance_results.ods` (zu öffnen mit LibreOffice Calc, Excel oder
+`pandas.read_excel`) mit drei Blättern:
+
+1. **Einstellungen und Konstanten:** alle Variablen, die für alle Aufnahmen denselben Wert
+   haben (z. B. `fs`, `lowpass_hz`, `frame`; Bereich "Für alle Aufnahmen gleich"), die
+   Einstellungen der Auswertung (Bereich "Einstellung der Auswertung", z. B. `window_s`,
+   `lowpass_order`, `max_fraction`, `reader`) sowie Version von imubalancepy und Datum
+   (Bereich "Programm");
+   je Zeile mit Einheit und Erklärung.
+2. **Ergebnisse je Aufnahme:** eine Zeile je Aufnahme mit allen Variablen, die sich
+   zwischen den Aufnahmen unterscheiden. Die Kennung (`recording`, `participant`,
+   `condition`, `file`) steht immer hier.
+3. **Erklärung der Variablen:** Einheit und Erklärung jeder Spalte aus Blatt 2.
+
+Welche Variablen konstant sind, hängt von den Daten ab: Unterscheidet sich eine Variable
+in einem neuen Datensatz (z. B. die Abtastrate), steht sie bei den Ergebnissen je Aufnahme.
+Bei nur einer Aufnahme bleibt alles dort. Variablen:
+
+- `recording`, `participant`, `condition`, `name_source`, `file` (@sec-namen);
+- Bezugssystem: `frame`, `orientation` (`quaternion`, `euler`, `none`),
+  `heading_consistency`, `vertical_alignment`, `sensor_tilt_deg`;
+- Qualität: `fs`, `lowpass_hz`, `highpass_hz`, `detrend`, `n_total`, `n_interpolated`,
+  `max_gap_s` (ganze Aufnahme),
+  `n_interpolated_window`, `fraction_interpolated_window`, `max_gap_window_s`,
+  `window_complete`;
+- Ausschlussvorschlag: `exclude_suggested`, `exclude_reason`;
+- die Kennwerte; Fehler einer Datei in der Spalte `error`.
+
+Zusätzlich entsteht ein Report in `output/report/` als HTML und PDF
+(`balance_report.html`, `balance_report.pdf`; mit `--no-report` abschaltbar). Er beschreibt
+Verfahren und Einstellungen mit Literaturangaben, zeigt die Häufigkeiten von Personen und
+Bedingungen samt Hinweisen auf mögliche Schreibfehler, die Datenqualität mit den
+Ausschlussvorschlägen und die Kennwerte je Bedingung (ohne Aufnahmen mit
+Ausschlussvorschlag). Er wird mit Quarto erzeugt (Pfad mit `--quarto`, sonst aus `PATH`
+oder der Positron-Installation).
+
+**Stabilität (ab Version 1.0):** Spaltennamen, Einheiten und Blätter der Ergebnistabelle,
+die Argumente und Standardwerte der dokumentierten Funktionen und die Optionen der
+Kommandozeile ändern sich nur mit einer neuen Hauptversion (Semantic Versioning). Neue
+Spalten, Funktionen oder Optionen können in Nebenversionen hinzukommen; Auswertungen sollten
+Spalten daher über ihren Namen, nicht über ihre Position ansprechen. Die Einzelheiten der
+Schnittstelle beschreibt die Funktionsreferenz.
+
+## Beispieldaten {#sec-beispiel}
+
+`examples/data/` enthält simulierte Aufnahmen im CSV-Format der Xsens-DOT-App; sie stammen
+von keiner Person. Erzeugt werden sie mit `examples/make_example_data.py` (fester
+Zufallsstartwert, daher reproduzierbar):
+
+- 8 Personen (`VP1` … `VP8`), Bedingungen `Boden`, `Matte` und `Tandem`, 26–37 s je
+  Aufnahme, 60 Hz, Sensorachse x nach unten, z nach hinten, Neigung des Sensors 4–22°.
+- Horizontale Beschleunigung als bandbegrenztes Rauschen (0,1–3,5 Hz), dessen Stärke von
+  `Boden` über `Matte` zu `Tandem` zunimmt, dazu eine schmalbandige Komponente bei 5–7 Hz
+  (@sec-tiefpass), kleine Neigungsschwankungen und Messrauschen. Die Größen sind so gewählt,
+  dass die Kennwerte in der Größenordnung realer Messungen liegen; die Daten sind kein
+  Modell des Gleichgewichts und eignen sich nicht für inhaltliche Aussagen.
+- Absichtliche Auffälligkeiten für den Report: Schreibvariante `VP3_matte`, Schreibfehler
+  `VP7_Tandm`, fehlende Bedingung bei `VP5`, fehlende Proben in `VP6_Matte`
+  (Ausschlussvorschlag) und ein Ordner `dropOut`, der übersprungen wird.
+
+Die Auswertung mit den Standardeinstellungen (`uv run imubalancepy examples/data --out
+output`) liegt in `output/` (Tabelle und Report). Eigene Auswertungen daher in einen
+anderen, nicht versionierten Ordner schreiben, z. B. `--out ergebnisse`.
+
+## Literatur
+
+::: {#refs}
+:::

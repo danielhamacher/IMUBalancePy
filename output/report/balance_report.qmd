@@ -1,0 +1,296 @@
+---
+title: "Auswertung des Gleichgewichts im Stand"
+subtitle: "IMUBalancePy 1.0.0 von Daniel Hamacher"
+date: "2026-12-17"
+date-format: "DD.MM.YYYY"
+lang: de
+bibliography: bib.bib
+csl: apa.csl
+format:
+  html:
+    toc: true
+    number-sections: true
+    embed-resources: true
+    format-links: false
+    html-math-method: mathml
+    html-q-tags: true
+    include-in-header: apa-tables.html
+  typst:
+    toc: true
+    include-before-body: apa-tables.typ
+    number-sections: true
+    papersize: a4
+    citeproc: true
+---
+
+
+## Überblick
+
+| Merkmal | Anzahl |
+|:---|---:|
+| Ausgewertete Dateien | 23 |
+| davon fehlerfrei ausgewertet | 23 |
+| davon mit Ausschlussvorschlag | 1 |
+| Übersprungene Dateien (verworfene Messungen) | 1 |
+| Personen | 8 |
+| Bedingungen | 5 |
+
+: Überblick über die ausgewerteten Dateien {#tbl-ueberblick}
+
+Die Ergebnisse stehen in `balance_results.ods` (Blatt "Einstellungen und Konstanten": für
+alle Aufnahmen gleiche Werte und Einstellungen; Blatt "Ergebnisse je Aufnahme": eine Zeile je
+Aufnahme; Blatt "Erklärung der Variablen": Einheiten und Erklärungen).
+
+### Einstellungen
+
+| Einstellung | Wert |
+| :--- | :--- |
+| Eingabeordner | `examples/data` |
+| Einlesen (Datenformat) | `read_dot_csv` |
+| Dateimuster | `*.csv` |
+| Ignorierte Unterordner | dropOut |
+| Namensquelle (PN_Bedingung) | Ordnername (automatisch erkannt) |
+| Trennzeichen Person/Bedingung | `_` |
+| Körperachsen | mit Neigungskorrektur (horizontal) |
+| Sensorachsen (V, ML, AP) | xyz |
+| Tiefpass (Hz) | 3,5 (5. Ordnung) |
+| Hochpass (Hz) | 0,1 (2. Ordnung) |
+| Analysefenster (s) | 25 |
+| Im Fenster vor RMS entfernt | Mittelwert |
+| Oberes Band (Hz) | 4–9 |
+| Ausschluss: Anteil ergänzter Proben über | 2 % |
+| Ausschluss: Lücke länger als (s) | 0,1 |
+
+: Einstellungen der Auswertung {#tbl-einstellungen}
+
+## Methode
+
+**Messprinzip.** Ein Inertialsensor am Rücken in Höhe L5 liegt nahe am Körperschwerpunkt
+(COM) und misst dessen Beschleunigung näherungsweise direkt. Die Kraftmessplatte erfasst
+dieselbe Größe indirekt, auf zwei Wegen [@winter1995]:
+
+1. *Invertiertes Pendel.* Schwankt der Körper als starres Pendel um das Sprunggelenk, folgt
+   aus dem Momentengleichgewicht $R\,p - W\,g = I\,\alpha$ mit $R = W = m\,g_0$ und
+   $\ddot x_\text{COM} = \alpha\,d$
+   $$x_\text{COP} - x_\text{COM} = -\frac{I}{m\,g_0\,d}\;\ddot x_\text{COM}$$
+   ($I$ Trägheitsmoment um das Sprunggelenk, $d$ Abstand Sprunggelenk–COM; Achse nach vorn
+   positiv). Die Differenz von Druckmittelpunkt (COP) und COM ist also proportional zur
+   horizontalen Beschleunigung des COM: Liegt der COP vor dem COM, wird dieser nach hinten
+   beschleunigt [@winter1995, Gl. 1–2]. Gemessen korrelierten beide bei einer
+   Versuchsperson im ruhigen Stand mit r = 0,94 [@winter1995, Abb. 3]. Für ein
+   Doppelpendel (Sprunggelenk und Hüfte, gleichphasige Bewegung, AP-Richtung) enthält das
+   auf der Plattform gemessene Moment ebenso neben der Lage des COM einen Term proportional
+   zu dessen Beschleunigung [@geursen1976, Gl. 10].
+2. *Impulssatz.* Die horizontale Bodenreaktionskraft geteilt durch die Körpermasse ist die
+   horizontale Beschleunigung des COM, $\ddot x_\text{COM} = F_x / m$
+   [@breniere1986; @winter1995].
+
+Ein Messpunkt, der sich parallel zum COM bewegt, hat dieselbe Beschleunigung wie dieser
+[@moenilssen2002]. Der Sensor an L5 misst daher näherungsweise dieselbe Größe, die die
+Kraftmessplatte über die Scherkraft oder über COP − COM liefert. Das gilt nur so weit,
+wie der Körper als invertiertes Pendel schwankt (Sprunggelenkstrategie; in
+mediolateraler Richtung und bei Hüftstrategie ändert sich das Modell) [@winter1995] und
+der Sensor sich parallel zum COM bewegt [@moenilssen2002]. Zudem gilt die Gleichwertigkeit
+für die Beschleunigung, nicht für die Kennwerte: COP-Maße beschreiben einen Weg, die Maße
+hier eine Beschleunigung. Empirisch korrelieren Schwankungsmaße aus der Beschleunigung in
+Höhe L5 mit denen der Kraftmessplatte und unterscheiden Bedingungen ähnlich wie diese
+[@mancini2011; @mancini2012; @mayagoitia2002; @moenilssen2002; @neville2015; @whitney2011];
+die Absolutwerte beider Verfahren sind jedoch nicht direkt vergleichbar [@mayagoitia2002].
+
+**Ablauf.** Fehlende Datenpakete werden über den Paketzähler erkannt und mit einem kubischen
+Spline ergänzt; liegt nur die Beschleunigung im Sensorsystem vor, wird sie mit der
+Orientierung ins Erdsystem gedreht und die Erdbeschleunigung abgezogen [Xsens DOT:
+freie Beschleunigung `FreeAcc` im Erdsystem, @movella2023]. Körperachsen: vertikal (+ oben),
+mediolateral (+ links), anteroposterior (+ hinten). Die Achsen werden mit Neigungskorrektur bestimmt: vertikal ist die Lotrichtung aus der Orientierung des Sensors, anteroposterior die mittlere horizontale Richtung der nach hinten zeigenden Sensorachse, mediolateral steht senkrecht auf beiden. Damit geht die Neigung des Sensors nicht in ML und AP ein. @moenilssen1998 und @moenilssen2002 transformieren die Rumpfbeschleunigung aus demselben Grund in ein horizontal-vertikales System; ohne diese Korrektur war die Sensitivität im ruhigen Stand unzureichend [@moenilssen2002]. Die Beschleunigung wird mit
+einem nullphasigen Butterworth-Tiefpass 5. Ordnung mit 3,5 Hz gefiltert; 3,5 Hz entspricht @mancini2011 und @mancini2012, die die Maße so für einen
+Sensor an L5 gegen die Kraftmessplatte validierten. Gleichanteil (etwa durch einen kleinen Fehler der geschätzten Lotrichtung) und Drift durch langsame Schwankung entfernt ein nullphasiger Butterworth-Hochpass 2. Ordnung mit 0,1 Hz, ebenfalls über die ganze Aufnahme; das Entfernen von Neigung und Drift vor den Maßen empfehlen @moenilssen2002, die Grenze von 0,1 Hz ist eine eigene, an Messdaten geprüfte Festlegung (siehe Dokumentation des Pakets). Ausgewertet werden
+die mittleren 25 s jeder Aufnahme.
+
+**Kennwerte** [nach @mancini2012; Definitionen der COP-Maße nach @prieto1996]: RMS des
+Betrags der horizontalen bzw. dreidimensionalen Beschleunigung und je Richtung (ML, AP),
+jeweils um den Mittelwert im Fenster (wie die *rms distance* des COP);
+mittlere Geschwindigkeit als Länge des horizontalen Beschleunigungspfads je Sekunde
+[*normalized path length*, @whitney2011]; JERK als ½ ∫ (da_AP/dt)² + (da_ML/dt)² dt
+[@mancini2011; @mancini2012], hier auf die Dauer bezogen. JERK gilt als Maß der Glattheit
+der Schwankung bzw. der Häufigkeit aktiver Korrekturen [@mancini2011].
+
+**Oberes Band.** Getrennt davon wird der schnelle Anteil der *ungefilterten* horizontalen
+Beschleunigung im selben Fenster beschrieben: RMS im Band 4–9 Hz
+und Frequenz des Maximums (Welch-Spektrum, je ML und AP). Er geht nicht in die
+Schwankungsmaße ein. Das Band umfasst ein Maximum bei etwa 5–7 Hz, das in Messungen auf
+einem Balance-Kreisel vor allem mediolateral auftrat; seine Bedeutung ist nicht geklärt
+(siehe Dokumentation des Pakets, Abschnitt Tiefpass).
+
+**Ausschlussvorschlag.** Alle Aufnahmen werden ausgewertet. Ein Ausschluss wird
+vorgeschlagen, wenn im Analysefenster mehr als 2 % der
+Proben ergänzt wurden oder eine Lücke länger als 0,1 s ist: Über
+längere Lücken schwingt der Spline über, sodass RMS und JERK überschätzt werden (Simulation
+an Xsens-DOT-Daten mit 60 Hz; Einzelheiten in der Dokumentation des Pakets (`docs/dokumentation.qmd`)). Ebenso, wenn die Aufnahme kürzer als 2 Schwingungen der Hochpass-Grenzfrequenz ist (hier 20 s), weil dann die Einschwingvorgänge des Hochpasses ins Fenster reichen.
+
+**Namen.** Person und Bedingung stehen im Namen der Aufnahme nach dem Schema PN_Bedingung:
+Er beginnt mit der Kennung der Person, nach dem ersten `_` folgt die
+Bedingung. Als Name dient der Ordner- oder der Dateiname (hier der Ordnername, automatisch erkannt: gewählt wird die Quelle, in der dieselben Bedingungen bei mehreren Personen vorkommen); liegt eine Datei
+direkt im Eingabeordner, immer ihr Dateiname. Unterordner
+`dropOut` (Groß-/Kleinschreibung egal)
+enthalten verworfene Messungen und werden nicht ausgewertet.
+
+
+
+## Personen und Bedingungen
+
+Häufigkeiten der aus den Namen gelesenen Bedingungen und Personen. Seltene Bedingungen
+(weniger als halb so oft wie die häufigste),
+Schreibvarianten, fehlende oder doppelte Kombinationen deuten auf Schreibfehler in den
+Namen hin.
+
+### Hinweise
+
+- Seltene Bedingung `matte` (1×, häufigste Bedingung 8×): VP3_matte
+- Seltene Bedingung `Tandm` (1×, häufigste Bedingung 8×): VP7_Tandm
+- Bedingungen, die sich nur in Groß-/Kleinschreibung oder Leerzeichen unterscheiden: Matte, matte
+- VP3: keine Aufnahme für Matte
+- VP5: keine Aufnahme für Tandem
+- VP7: keine Aufnahme für Tandem
+
+### Bedingungen
+
+| Bedingung | Aufnahmen |
+| :--- | ---: |
+| Boden | 8 |
+| Matte | 7 |
+| Tandem | 6 |
+| matte | 1 |
+| Tandm | 1 |
+
+: Häufigkeit der Bedingungen {#tbl-bedingungen}
+
+Anzahl der Personen: 8. Die Zuordnung je Aufnahme steht im Blatt
+"Ergebnisse je Aufnahme" von `balance_results.ods`.
+
+
+## Datenqualität
+
+### Fehlende Datenpakete
+
+1 von 23 Aufnahmen enthalten ergänzte Proben (ganze Aufnahme); in
+1 davon liegen sie im Analysefenster.
+
+### Ausschlussvorschläge
+
+| Aufnahme | Ergänzt im Fenster | Längste Lücke (s) | Grund |
+| :--- | ---: | ---: | ---: |
+| VP6_Matte | 2,6 % | 0,2 | ergänzte Proben 2,6% > 2%; Lücke 0,20 s > 0,10 s |
+
+: Aufnahmen mit Ausschlussvorschlag {#tbl-ausschluss}
+
+### Sensorlage
+
+Die vertikale Sensorachse zeigte in 0 Aufnahmen nach oben und in 23 nach
+unten; die Vorzeichen werden jeweils angepasst. Neigung gegen die Lotrichtung: Median
+15°, Bereich 5,6–22°. Die Richtung der nach hinten zeigenden Sensorachse war über die Aufnahmen stabil (`heading_consistency` 0,929 bis 0,997; 1 = gleichbleibend). Mittelwert der horizontalen Beschleunigung im Fenster (Gleichanteil): Median 0,00268 m/s² (ML), 0,00313 m/s² (AP); das entspricht einem Fehler der geschätzten Lotrichtung von etwa 0,035° und wird vor den RMS-Maßen entfernt.
+
+### Fehler beim Einlesen oder Auswerten
+
+Keine Fehler.
+
+### Übersprungene Dateien
+
+- `dropOut/VP2_Boden/Xsens DOT_20260302_100304_445.csv`
+
+
+## Kennwerte je Bedingung
+
+Ohne die 1 Aufnahme(n) mit Ausschlussvorschlag (22 Aufnahmen).
+Die Werte beschreiben die Stichprobe; Vergleiche zwischen Bedingungen sind nicht
+Gegenstand dieses Reports.
+
+![Kennwerte je Bedingung (Box: Quartile und Median, Punkte: Aufnahmen)](figures/kennwerte.png){#fig-kennwerte}
+
+| Bedingung | *n* | *M* | *SD* | Median | Min | Max |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Boden | 8 | 0,119 | 0,0199 | 0,121 | 0,0936 | 0,146 |
+| Matte | 6 | 0,178 | 0,0319 | 0,184 | 0,133 | 0,221 |
+| matte | 1 | 0,179 | – | 0,179 | 0,179 | 0,179 |
+| Tandem | 6 | 0,242 | 0,0546 | 0,215 | 0,194 | 0,33 |
+| Tandm | 1 | 0,239 | – | 0,239 | 0,239 | 0,239 |
+
+: RMS horizontal (m/s²) je Bedingung {#tbl-rms-2d}
+
+| Bedingung | *n* | *M* | *SD* | Median | Min | Max |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Boden | 8 | 0,0842 | 0,0139 | 0,0858 | 0,0678 | 0,102 |
+| Matte | 6 | 0,131 | 0,0233 | 0,137 | 0,0963 | 0,159 |
+| matte | 1 | 0,131 | – | 0,131 | 0,131 | 0,131 |
+| Tandem | 6 | 0,201 | 0,0462 | 0,181 | 0,16 | 0,274 |
+| Tandm | 1 | 0,195 | – | 0,195 | 0,195 | 0,195 |
+
+: RMS mediolateral (m/s²) je Bedingung {#tbl-rms-ml}
+
+| Bedingung | *n* | *M* | *SD* | Median | Min | Max |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Boden | 8 | 0,0846 | 0,0145 | 0,086 | 0,0645 | 0,104 |
+| Matte | 6 | 0,121 | 0,022 | 0,123 | 0,0916 | 0,154 |
+| matte | 1 | 0,121 | – | 0,121 | 0,121 | 0,121 |
+| Tandem | 6 | 0,135 | 0,0298 | 0,122 | 0,11 | 0,184 |
+| Tandm | 1 | 0,139 | – | 0,139 | 0,139 | 0,139 |
+
+: RMS anteroposterior (m/s²) je Bedingung {#tbl-rms-ap}
+
+| Bedingung | *n* | *M* | *SD* | Median | Min | Max |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Boden | 8 | 1,06 | 0,167 | 1,07 | 0,861 | 1,26 |
+| Matte | 6 | 1,6 | 0,273 | 1,65 | 1,19 | 1,92 |
+| matte | 1 | 1,47 | – | 1,47 | 1,47 | 1,47 |
+| Tandem | 6 | 2,13 | 0,448 | 1,9 | 1,74 | 2,76 |
+| Tandm | 1 | 2,25 | – | 2,25 | 2,25 | 2,25 |
+
+: Mittlere Geschwindigkeit horizontal (m/s³) je Bedingung {#tbl-path-velocity-2d}
+
+| Bedingung | *n* | *M* | *SD* | Median | Min | Max |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Boden | 8 | 0,72 | 0,224 | 0,739 | 0,457 | 0,999 |
+| Matte | 6 | 1,65 | 0,539 | 1,77 | 0,873 | 2,3 |
+| matte | 1 | 1,41 | – | 1,41 | 1,41 | 1,41 |
+| Tandem | 6 | 3,05 | 1,35 | 2,3 | 1,95 | 4,96 |
+| Tandm | 1 | 3,21 | – | 3,21 | 3,21 | 3,21 |
+
+: JERK (m²/s⁶) je Bedingung {#tbl-jerk}
+
+| Bedingung | *n* | *M* | *SD* | Median | Min | Max |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Boden | 8 | 0,141 | 0,0172 | 0,143 | 0,119 | 0,164 |
+| Matte | 6 | 0,193 | 0,0303 | 0,199 | 0,151 | 0,235 |
+| matte | 1 | 0,194 | – | 0,194 | 0,194 | 0,194 |
+| Tandem | 6 | 0,255 | 0,0525 | 0,227 | 0,209 | 0,339 |
+| Tandm | 1 | 0,251 | – | 0,251 | 0,251 | 0,251 |
+
+: RMS 3D (m/s²) je Bedingung {#tbl-rms-3d}
+
+| Bedingung | *n* | *M* | *SD* | Median | Min | Max |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Boden | 8 | 0,0227 | 0,000618 | 0,0228 | 0,0218 | 0,0236 |
+| Matte | 6 | 0,0229 | 0,000425 | 0,0229 | 0,0223 | 0,0235 |
+| matte | 1 | 0,0222 | – | 0,0222 | 0,0222 | 0,0222 |
+| Tandem | 6 | 0,0233 | 0,000483 | 0,0232 | 0,0227 | 0,024 |
+| Tandm | 1 | 0,0234 | – | 0,0234 | 0,0234 | 0,0234 |
+
+: RMS mediolateral, oberes Band (m/s²) je Bedingung {#tbl-rms-hf-ml}
+
+| Bedingung | *n* | *M* | *SD* | Median | Min | Max |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Boden | 8 | 5,71 | 0,375 | 5,74 | 5,16 | 6,09 |
+| Matte | 6 | 6,09 | 0,445 | 6,09 | 5,62 | 6,8 |
+| matte | 1 | 5,39 | – | 5,39 | 5,39 | 5,39 |
+| Tandem | 6 | 6,17 | 0,674 | 6,33 | 5,39 | 7,03 |
+| Tandm | 1 | 5,39 | – | 5,39 | 5,39 | 5,39 |
+
+: Frequenz des Maximums mediolateral, oberes Band (Hz) je Bedingung {#tbl-peak-freq-ml}
+
+*Anmerkung.* *n* = Anzahl der Aufnahmen, *M* = Mittelwert, *SD* = Standardabweichung,
+Min/Max = kleinster/größter Wert.
+
+
+## Literatur
+
+::: {#refs}
+:::

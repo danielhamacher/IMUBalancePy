@@ -1,0 +1,16 @@
+sep=,
+DeviceTag:,Xsens DOT
+FirmwareVersion:,3.0.0
+AppVersion:,2023.6.0
+SyncStatus:,Un-synced
+OutputRate:,60Hz
+FilterProfile:,General
+Measurement Mode:,Sensor fusion Mode - Complete(Quaternion)
+StartTime: ,2025-01-01_00:00:00_000 CET
+© Movella Technologies B. V. 2005-2025
+
+PacketCounter,SampleTimeFine,Quat_W,Quat_X,Quat_Y,Quat_Z,FreeAcc_X,FreeAcc_Y,FreeAcc_Z
+1,4294950000,1.000000,0.000000,0.000000,0.000000,0.010000,-0.020000,0.030000
+2,4294966667,1.000000,0.000000,0.000000,0.000000,0.020000,-0.010000,0.020000
+3,16037,1.000000,0.000000,0.000000,0.000000,0.000000,0.000000,0.010000
+4,32704,1.000000,0.000000,0.000000,0.000000,-0.010000,0.010000,0.000000

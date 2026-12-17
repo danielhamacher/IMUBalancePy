@@ -1,0 +1,31 @@
+<!-- Tabellen nach APA (7. Auflage): volle Seitenbreite, nur waagerechte Linien (oben, unter
+     dem Kopf, unten), Beschriftung oben links: Nummer fett, darunter der Titel kursiv. -->
+<style>
+main table, #quarto-content table { width: 100% !important; border-collapse: collapse;
+  border-top: 1.5px solid #212529; border-bottom: 1.5px solid #212529; margin-bottom: 1rem; }
+main .table > :not(caption) > * > * { border-bottom-width: 0; box-shadow: none; background-color: transparent; }
+main table thead th { border-bottom: 1px solid #212529 !important; vertical-align: bottom; }
+main table td, main table th { text-align: left; }
+figcaption.quarto-float-tbl { text-align: left !important; margin-bottom: 0.4rem; }
+.apa-tbl-number { display: block; font-weight: bold; font-style: normal; }
+.apa-tbl-title { display: block; font-style: italic; }
+</style>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("figcaption.quarto-float-tbl").forEach(function (cap) {
+    var node = cap.firstChild;
+    while (node && !(node.nodeType === 3 && node.textContent.indexOf(": ") >= 0)) { node = node.nextSibling; }
+    if (!node) { return; }
+    var pos = node.textContent.indexOf(": ");
+    var number = document.createElement("span");
+    number.className = "apa-tbl-number";
+    number.textContent = node.textContent.slice(0, pos).trim();
+    var title = document.createElement("span");
+    title.className = "apa-tbl-title";
+    node.textContent = node.textContent.slice(pos + 2);
+    while (node) { var next = node.nextSibling; title.appendChild(node); node = next; }
+    cap.appendChild(number);
+    cap.appendChild(title);
+  });
+});
+</script>

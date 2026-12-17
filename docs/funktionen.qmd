@@ -1,0 +1,683 @@
+---
+title: "IMUBalancePy – Funktionsreferenz"
+subtitle: "Hilfe zu Kommandozeile und Python-Funktionen"
+author:
+  - name: "Dr. Daniel Hamacher"
+    orcid: "0000-0002-2296-4316"
+lang: de
+bibliography: bib.bib
+csl: apa.csl
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    embed-resources: true
+    format-links: false
+    html-math-method: mathml
+    html-q-tags: true
+    include-in-header: apa-tables.html
+  typst:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    papersize: a4
+    citeproc: true
+    include-before-body: apa-tables.typ
+    template-partials:
+      - typst-show.typ
+---
+
+## Zu diesem Dokument
+
+Diese Referenz beschreibt alle Funktionen von IMUBalancePy, die für die Anwendung gedacht sind: Aufruf, Argumente mit Standardwerten, Rückgabe und ein Beispiel. Hintergrund, Begründung der Verfahren und Standardwerte stehen in der Dokumentation (`docs/dokumentation.qmd`), die Installation im README und in der Dokumentation.
+
+Alle Beispiele laufen mit den simulierten Beispieldaten im Repository (`examples/data/`, Personen `VP1`–`VP8`, Bedingungen `Boden`, `Matte`, `Tandem`) und wurden mit Version 1.0.0 geprüft. In den Beispielen steht `F` für eine Aufnahme:
+
+``` python
+F = "examples/data/VP1_Boden/Xsens DOT_20260302_090132_234.csv"
+```
+
+In Python sind alle Funktionen direkt aus dem Paket importierbar (`from imubalancepy import analyze_folder`). Die ausführliche Beschreibung jeder Funktion zeigt auch `help(...)`, z. B. `help(imubalancepy.analyze_data)`.
+
+**Stabile Schnittstelle (ab Version 1.0):** Öffentlich sind die hier beschriebenen Funktionen, also alle, die das Paket direkt exportiert (`imubalancepy.__all__`), mit ihren Argumenten und Standardwerten, die Optionen der Kommandozeile sowie Spalten und Blätter der Ergebnistabelle. Sie ändern sich nur mit einer neuen Hauptversion (Semantic Versioning); Neues kann in Nebenversionen hinzukommen. Namen mit führendem Unterstrich und die Inhalte der Untermodule, die nicht direkt exportiert werden, sind intern. Auch Standardwerte, die Ergebnisse ändern würden (z. B. Grenzfrequenzen), ändern sich nur mit einer neuen Hauptversion.
+
+### Welche Funktion wofür?
+
+| Aufgabe | Funktion | Abschnitt |
+|:-----------------------------------|:---------------------------------------|:---------------|
+| Ordner auswerten, Tabelle und Report (ohne Python) | Kommandozeile `imubalancepy` | @sec-cli |
+| dasselbe in Python | `create_report` | @sec-create-report |
+| Ordner auswerten, nur Tabelle bzw. DataFrame | `analyze_folder` | @sec-analyze-folder |
+| eine Aufnahmedatei auswerten | `analyze_recording` | @sec-analyze-recording |
+| Daten auswerten, die schon als DataFrame vorliegen | `analyze_data` | @sec-analyze-data |
+| Kennwerte aus fertig aufbereiteter Beschleunigung | `balance_parameters` | @sec-balance-parameters |
+| schneller Anteil im oberen Frequenzband | `band_parameters` | @sec-band-parameters |
+| Xsens-DOT-Datei einlesen | `read_dot_csv` | @sec-read-dot-csv |
+| CSV-Datei eines anderen Sensors einlesen | `read_imu_csv` | @sec-read-imu-csv |
+| Ergebnistabelle schreiben | `write_results`, `split_constant` | @sec-ergebnisse |
+| Dateien finden, Namen zerlegen | `find_recordings`, `recording_name`, `split_name`, `detect_name_source` | @sec-namen |
+| einzelne Verarbeitungsschritte | `fill_missing_samples`, `body_acceleration`, `lowpass`, `highpass`, `middle_window` u. a. | @sec-schritte |
+| Report getrennt erzeugen | `write_report`, `render_report` | @sec-report |
+
+: Übersicht der Funktionen nach Aufgabe {#tbl-uebersicht}
+
+@tbl-uebersicht ordnet die Funktionen den häufigsten Aufgaben zu. Für die meisten Auswertungen genügen die Kommandozeile oder `create_report`; die übrigen Funktionen sind für eigene Auswertungen, andere Sensoren und zum Nachvollziehen einzelner Schritte gedacht.
+
+### Ablauf der Auswertung
+
+Jede Aufnahme durchläuft dieselben Schritte; die Funktionen der oberen Ebenen rufen die der unteren auf:
+
+1.  Einlesen (`read_dot_csv` oder eigener Reader) und Abtastrate bestimmen (`sampling_rate`).
+2.  Fehlende Datenpakete über den Paketzähler erkennen und ergänzen (`fill_missing_samples`).
+3.  Freie Beschleunigung in Körperachsen vertikal, mediolateral (ML) und anteroposterior (AP), standardmäßig mit Neigungskorrektur (`body_acceleration`).
+4.  Nullphasiger Butterworth-Tiefpass, Standard 3,5 Hz (`lowpass`), und Hochpass gegen Gleichanteil und Drift, Standard 0,1 Hz (`highpass`).
+5.  Mittleres Analysefenster, Standard 25 s (`middle_window`).
+6.  Kennwerte (`balance_parameters`) und Ausschlussvorschlag (`exclusion`).
+
+`analyze_data` führt die Schritte 2–6 für einen DataFrame aus, `analyze_recording` zusätzlich Schritt 1 für eine Datei, `analyze_folder` alles für einen ganzen Ordner und `create_report` zusätzlich Tabelle und Report.
+
+### Konventionen
+
+- **Körperachsen:** vertikal (+ oben), mediolateral (+ links), anteroposterior (+ hinten). Ergebnisse mit `_ml` und `_ap` beziehen sich auf diese Achsen.
+- **Sensorachsen:** Standard x vertikal, y mediolateral, z nach hinten (vom Rücken weg); ob x nach oben oder unten zeigt, wird aus der Orientierung bestimmt. Andere Befestigung über `axes`.
+- **Quaternionen:** Reihenfolge (w, x, y, z), Drehung vom Sensor- ins Erdsystem, wie bei der Xsens DOT [@movella2023].
+- **Einheiten:** Beschleunigung in m/s², Zeit in s, Frequenzen in Hz.
+- **Namen der Aufnahmen:** Schema `PN_Bedingung` (Person, nach dem ersten Trennzeichen die Bedingung), im Ordner- oder Dateinamen.
+
+## Kommandozeile `imubalancepy` {#sec-cli}
+
+Wertet alle Dateien eines Ordners (rekursiv) aus und schreibt Ergebnistabelle und Report; entspricht `create_report` (@sec-create-report).
+
+``` bash
+imubalancepy <ordner> [Optionen]
+```
+
+| Option | Standard | Bedeutung |
+|:---------------------|:-----------------|:---------------------------------------------------|
+| `ordner` | – (Pflicht) | Eingabeordner; Unterordner `dropOut` (beliebige Schreibweise) werden immer übersprungen |
+| `--out` | `output` | Ausgabeordner für `balance_results.ods` und `report/` |
+| `--pattern` | `*.csv` | Dateimuster der Aufnahmen |
+| `--exclude` | – | weitere zu überspringende Unterordner (mehrere möglich) |
+| `--sep` | `_` | Trennzeichen zwischen Person und Bedingung |
+| `--name-from` | `auto` | `PN_Bedingung` aus dem Ordner- (`folder`) oder Dateinamen (`file`); `auto` erkennt die Quelle |
+| `--window` | 25 | Länge des mittleren Analysefensters in s |
+| `--lowpass` | 3.5 | Grenzfrequenz des Tiefpasses in Hz; `0` = keiner |
+| `--lowpass-order` | 5 | Ordnung des Tiefpasses |
+| `--highpass` | 0.1 | Hochpass gegen Gleichanteil und Drift in Hz; `0` = keiner |
+| `--highpass-order` | 2 | Ordnung des Hochpasses |
+| `--detrend` | `mean` | im Fenster vor den RMS-Maßen entfernen: `mean`, `linear`, `quadratic`, `none`; `--highpass 0 --detrend quadratic` wie @moenilssen2002 |
+| `--hf-band` | 4 9 | unteres und oberes Ende des oberen Bands in Hz (`band_parameters`) |
+| `--frame` | `horizontal` | `horizontal` = mit Neigungskorrektur, `sensor` = Sensorachsen |
+| `--axes` | `xyz` | Sensorachsen für vertikal, mediolateral, nach hinten |
+| `--max-fraction` | 0.02 | Ausschlussvorschlag ab diesem Anteil ergänzter Proben im Fenster |
+| `--max-gap` | 0.1 | Ausschlussvorschlag ab einer Lücke dieser Länge in s |
+| `--format` | `dot` | Datenformat: `dot` = Xsens-DOT-Export, `csv` = allgemeine CSV-Datei (`read_imu_csv`) |
+| `--fs` | – | nur `csv`: Abtastrate in Hz (sonst aus `--time-col`) |
+| `--columns` | – | nur `csv`: Spalten zuordnen als `NAME=SPALTE`, z. B. `Quat_W=qw FreeAcc_X=ax` |
+| `--time-col` | – | nur `csv`: Spalte mit der Zeit |
+| `--time-unit` | `s` | nur `csv`: Einheit der Zeitspalte (`s`, `ms`, `us`, `ns`) |
+| `--csv-sep` | `,` | nur `csv`: Spaltentrennzeichen |
+| `--decimal` | `.` | nur `csv`: Dezimaltrennzeichen |
+| `--skiprows` | 0 | nur `csv`: Zeilen vor der Kopfzeile |
+| `--no-report` | – | nur Tabelle, kein Report |
+| `--quarto` | automatisch | Pfad zu Quarto, falls nicht gefunden |
+
+: Optionen der Kommandozeile {#tbl-cli}
+
+*Anmerkung.* Auf der Kommandozeile stehen Dezimalzahlen mit Punkt (`--lowpass 5.5`). Die ganze Aufnahme (`window_s=None`) ist nur in Python möglich.
+
+Die Optionen zeigt @tbl-cli. Beispiel (eigene Daten nicht nach `output/` schreiben, dieser Ordner enthält die versionierte Beispielauswertung):
+
+``` bash
+imubalancepy examples/data --out ergebnisse
+imubalancepy examples/data --out ergebnisse --lowpass 5 --no-report
+```
+
+Die Ausgabe nennt die Zahl der Aufnahmen, die Aufnahmen mit Ausschlussvorschlag samt Grund, Fehler beim Einlesen und die Report-Dateien.
+
+## Ganze Ordner auswerten
+
+### `create_report` {#sec-create-report}
+
+Wertet einen Ordner aus und erzeugt Ergebnistabelle (`balance_results.ods`) und Report (HTML, PDF); die Python-Entsprechung der Kommandozeile.
+
+``` python
+create_report(folder, out_dir="output", pattern="*.csv", exclude=(),
+              name_sep="_", name_from="auto", window_s=25.0,
+              lowpass_hz=3.5, lowpass_order=5, frame="horizontal",
+              axes=("x", "y", "z"),
+              max_fraction=0.02, max_gap=0.1, hf_band=(4.0, 9.0),
+              highpass_hz=0.1, highpass_order=2, detrend="mean",
+              render=True, quarto=None, **kwargs)
+```
+
+| Argument | Standard | Bedeutung |
+|:---------------------------|:-------------------|:-------------------------------------------|
+| `folder` | – | Eingabeordner |
+| `out_dir` | `"output"` | Ausgabeordner: `balance_results.ods` und Unterordner `report/` |
+| `pattern`, `exclude`, `name_sep`, `name_from` | wie links | Dateiauswahl und Namen, siehe `analyze_folder` (@tbl-analyze-folder) |
+| `window_s`, `lowpass_hz`, `lowpass_order`, `max_fraction`, `max_gap`, `hf_band`, `highpass_hz`, `highpass_order`, `detrend` | wie links | Auswertung, siehe `analyze_data` (@tbl-analyze-data) |
+| `frame`, `axes` | wie links | Körperachsen, siehe `body_acceleration` (@tbl-body-acceleration) |
+| `render` | `True` | HTML und PDF mit Quarto erzeugen; `False` = nur `balance_report.qmd` |
+| `quarto` | `None` | Pfad zu Quarto; `None` = im `PATH`, über `QUARTO_PATH` und in Positron/RStudio suchen |
+| `**kwargs` | – | weitere Argumente für `analyze_data` |
+
+: Argumente von `create_report` {#tbl-create-report}
+
+**Rückgabe:** Paar `(results, files)`: `results` ist ein DataFrame mit einer Zeile je Aufnahme (Spalten wie bei `analyze_folder`), `files` die Liste der Report-Dateien (`.qmd`, dazu `.html` und `.pdf`, wenn `render=True`).
+
+**Beispiel:**
+
+``` python
+from imubalancepy import create_report
+
+results, files = create_report("examples/data", out_dir="ergebnisse")
+# Ohne Quarto: nur Tabelle und Quarto-Quelltext des Reports
+results, files = create_report("examples/data", out_dir="ergebnisse",
+                               render=False)
+```
+
+Die Argumente zeigt @tbl-create-report. Der Report beschreibt Verfahren und Einstellungen mit Literatur, zeigt die Häufigkeiten der Bedingungen mit Hinweisen auf mögliche Schreibfehler in den Namen, die Datenqualität mit Ausschlussvorschlägen und die Kennwerte je Bedingung (ohne Aufnahmen mit Ausschlussvorschlag).
+
+### `analyze_folder` {#sec-analyze-folder}
+
+Wertet alle Aufnahmen eines Ordners (rekursiv) aus, ohne Report.
+
+``` python
+analyze_folder(folder, pattern="*.csv", exclude=(), out_dir=None,
+               name_sep="_", name_from="auto", **kwargs)
+```
+
+| Argument | Standard | Bedeutung |
+|:---------------------------|:-------------------|:-------------------------------------------|
+| `folder` | – | Eingabeordner (rekursiv) |
+| `pattern` | `"*.csv"` | Dateimuster |
+| `exclude` | `()` | weitere zu überspringende Unterordner; `dropOut` wird immer übersprungen |
+| `out_dir` | `None` | Ordner für `balance_results.ods` (`write_results`); `None` = nichts speichern |
+| `name_sep` | `"_"` | Trennzeichen zwischen Person und Bedingung |
+| `name_from` | `"auto"` | Quelle des Namens: `"folder"`, `"file"` oder `"auto"` (`detect_name_source`) |
+| `**kwargs` | – | weitere Argumente für `analyze_recording` bzw. `analyze_data`, z. B. `lowpass_hz=5`, `reader=...` |
+
+: Argumente von `analyze_folder` {#tbl-analyze-folder}
+
+**Rückgabe:** DataFrame mit einer Zeile je Aufnahme. Kennung: `recording` (Name), `participant`, `condition`, `name_source`, `file` (Pfad relativ zum Ordner); dazu alle Ergebnisse von `analyze_data` (@sec-analyze-data). Kann eine Datei nicht ausgewertet werden, steht die Fehlermeldung in der Spalte `error`, und die Auswertung läuft weiter.
+
+**Beispiel:**
+
+``` python
+from imubalancepy import analyze_folder
+
+res = analyze_folder("examples/data", out_dir="ergebnisse", lowpass_hz=3.5)
+ok = res[~res["exclude_suggested"]]       # ohne Ausschlussvorschläge
+ok.groupby("condition")[["rms_ml", "rms_ap", "jerk"]].mean()
+```
+
+## Einzelne Aufnahmen auswerten
+
+### `analyze_recording` {#sec-analyze-recording}
+
+Wertet eine Aufnahmedatei aus: Einlesen, Abtastrate und `analyze_data`.
+
+``` python
+analyze_recording(path, reader=read_dot_csv, **kwargs)
+```
+
+| Argument | Standard | Bedeutung |
+|:---------------------------|:-------------------|:-------------------------------------------|
+| `path` | – | Datei der Aufnahme |
+| `reader` | `read_dot_csv` | Funktion `reader(path) -> (data, meta)`; für andere Dateiformate eine eigene Funktion |
+| `**kwargs` | – | Argumente für `analyze_data` (@tbl-analyze-data) |
+
+: Argumente von `analyze_recording` {#tbl-analyze-recording}
+
+**Rückgabe:** dict mit `file` und allen Ergebnissen von `analyze_data`. Die Abtastrate wird aus `meta["OutputRate"]` (z. B. `"60Hz"`) oder aus einer Zeitspalte `time` bestimmt (`sampling_rate`).
+
+**Beispiel:**
+
+``` python
+from imubalancepy import analyze_recording
+
+one = analyze_recording(F)
+one["rms_ml"], one["rms_ap"], one["exclude_suggested"]
+# (0.0794..., 0.0844..., False)
+one = analyze_recording(F, lowpass_hz=5, window_s=20, frame="sensor")
+```
+
+**Eigener Reader für andere Sensoren:** Die Funktion erhält den Pfad und gibt den DataFrame mit den erwarteten Spaltennamen (@sec-analyze-data) und ein dict mit Kopfangaben zurück:
+
+``` python
+import pandas as pd
+
+def mein_reader(path):
+    data = pd.read_csv(path)   # Spalten z. B. Quat_W ... FreeAcc_Z
+    return data, {"OutputRate": "60Hz"}
+
+one = analyze_recording("eigene_datei.csv", reader=mein_reader)
+res = analyze_folder("eigener_ordner", reader=mein_reader)
+```
+
+### `analyze_data` {#sec-analyze-data}
+
+Kennwerte einer Aufnahme aus einem DataFrame, allgemein für IMUs. Führt die Schritte 2–6 des Ablaufs aus: fehlende Pakete ergänzen, freie Beschleunigung in Körperachsen, Tief- und Hochpass über die ganze Aufnahme, mittleres Fenster, Kennwerte; dazu der schnelle Anteil im oberen Band aus der *ungefilterten* Beschleunigung desselben Fensters (`band_parameters`). Jede Aufnahme wird ausgewertet; ein Ausschluss wird nur vorgeschlagen.
+
+``` python
+analyze_data(data, fs, window_s=25.0, lowpass_hz=3.5, lowpass_order=5,
+             counter_col="PacketCounter", max_fraction=0.02, max_gap=0.1,
+             require_complete=False, hf_band=(4.0, 9.0), highpass_hz=0.1,
+             highpass_order=2, detrend="mean", min_highpass_cycles=2.0,
+             **body_kwargs)
+```
+
+| Argument | Standard | Bedeutung |
+|:---------------------------|:-------------------|:-------------------------------------------|
+| `data` | – | Messwerte als DataFrame, Spalten siehe unten |
+| `fs` | – | Abtastrate in Hz |
+| `window_s` | 25.0 | Länge des mittleren Analysefensters in s; `None` = ganze Aufnahme |
+| `lowpass_hz` | 3.5 | Grenzfrequenz des Tiefpasses in Hz; `None` = ungefiltert |
+| `lowpass_order` | 5 | Ordnung des Butterworth-Tiefpasses |
+| `counter_col` | `"PacketCounter"` | Paketzähler zum Ergänzen fehlender Pakete; `None` = nicht ergänzen |
+| `max_fraction` | 0.02 | Ausschlussvorschlag ab diesem Anteil ergänzter Proben im Fenster |
+| `max_gap` | 0.1 | Ausschlussvorschlag ab einer Lücke dieser Länge in s |
+| `require_complete` | `False` | Ausschluss auch vorschlagen, wenn die Aufnahme kürzer als das Fenster ist |
+| `min_highpass_cycles` | 2.0 | Ausschluss vorschlagen, wenn die Aufnahme kürzer als so viele Schwingungen der Hochpass-Grenzfrequenz ist (`exclusion`) |
+| `hf_band` | `(4.0, 9.0)` | oberes Frequenzband in Hz für `band_parameters`; `None` = nicht berechnen |
+| `highpass_hz` | 0.1 | Grenzfrequenz des Hochpasses gegen Gleichanteil und Drift in Hz (`highpass`); `None` = keiner |
+| `highpass_order` | 2 | Ordnung des Butterworth-Hochpasses |
+| `detrend` | `"mean"` | im Fenster vor den RMS-Maßen entfernt (`remove_trend`): `"mean"`, `"linear"`, `"quadratic"`, `None`; `highpass_hz=None, detrend="quadratic"` wie @moenilssen2002 |
+| `**body_kwargs` | – | Argumente für `body_acceleration`, z. B. `frame`, `axes`, Spaltennamen (@tbl-body-acceleration) |
+
+: Argumente von `analyze_data` {#tbl-analyze-data}
+
+**Erwartete Spalten** (Namen über `body_kwargs` änderbar): Orientierung als Quaternion `Quat_W`, `Quat_X`, `Quat_Y`, `Quat_Z` oder als Euler-Winkel `Euler_X`, `Euler_Y`, `Euler_Z` (Grad); Beschleunigung als freie Beschleunigung im Erdsystem `FreeAcc_X/Y/Z` oder im Sensorsystem mit Erdbeschleunigung `Acc_X/Y/Z`; optional `PacketCounter`. Ohne Orientierung ist nur `frame="sensor"` mit `Acc_X/Y/Z` möglich.
+
+**Rückgabe:** dict mit
+
+- Bezugssystem: `frame`, `orientation`, `heading_consistency`, `vertical_alignment`, `sensor_tilt_deg` (siehe `body_acceleration`);
+- Datenqualität: `fs`, `lowpass_hz`, `highpass_hz`, `n_total`, `n_interpolated`, `max_gap_s` (ganze Aufnahme), `n_interpolated_window`, `fraction_interpolated_window`, `max_gap_window_s`, `window_complete`;
+- Ausschlussvorschlag: `exclude_suggested`, `exclude_reason` (siehe `exclusion`);
+- `detrend` und die Kennwerte aus `balance_parameters` (@tbl-kennwerte); `mean_ml`, `mean_ap` und `drift_ml`, `drift_ap` beziehen sich dabei auf die nur tiefpassgefilterte Beschleunigung (Gleichanteil und insgesamt durch Hochpass und `detrend` entfernter Anteil);
+- wenn `hf_band` gesetzt ist: `hf_band` (als Text, z. B. `"4–9"`) und die Kennwerte aus `band_parameters` (@tbl-band-kennwerte).
+
+Einheit und Erklärung jeder Variablen stehen auch im Blatt "Erklärung der Variablen" der Ergebnistabelle.
+
+**Beispiel:**
+
+``` python
+from imubalancepy import analyze_data, read_dot_csv
+
+data, meta = read_dot_csv(F)
+r = analyze_data(data, fs=60, window_s=20)
+r["rms_2d"], r["n_samples"]          # (0.1155..., 1200)
+```
+
+### `balance_parameters` {#sec-balance-parameters}
+
+Schwankungsmaße aus der gefilterten freien Beschleunigung eines Analysefensters. Diese Funktion berechnet nur die Kennwerte; die Aufbereitung (Achsen, Filter, Fenster) muss vorher geschehen.
+
+``` python
+balance_parameters(acc, fs, detrend="mean")
+```
+
+| Argument | Standard | Bedeutung |
+|:---------------------------|:-------------------|:-------------------------------------------|
+| `acc` | – | Array (n × 3): vertikal (+ oben), mediolateral (+ links), anteroposterior (+ hinten) in m/s² |
+| `fs` | – | Abtastrate in Hz |
+| `detrend` | `"mean"` | je Achse vor den RMS-Maßen und `jerk_magnitude` entfernen (`remove_trend`): `"mean"`, `"linear"`, `"quadratic"` [wie @moenilssen2002], `None` = nichts; Pfad und JERK hängen nicht davon ab |
+
+: Argumente von `balance_parameters` {#tbl-balance-parameters}
+
+| Kennwert | Einheit | Definition |
+|:-----------------------|:-----------|:-------------------------------------------------------|
+| `n_samples` | Proben | Anzahl der Proben im Fenster |
+| `duration_s` | s | Dauer (n − 1) / fs |
+| `mean_ml`, `mean_ap` | m/s² | Mittelwert je Richtung im Fenster (Gleichanteil, bei richtiger Orientierung nahe null) |
+| `drift_ml`, `drift_ap` | m/s² | RMS des mit `detrend` entfernten Trends um seinen Mittelwert (0 bei `"mean"` und `None`) |
+| `rms_3d` | m/s² | RMS des Betrags der 3D-Beschleunigung (nach Entfernen von `detrend`, ebenso die folgenden RMS) |
+| `rms_2d` | m/s² | RMS des Betrags der horizontalen Beschleunigung (ML und AP) |
+| `rms_ml`, `rms_ap` | m/s² | RMS der mediolateralen bzw. anteroposterioren Beschleunigung |
+| `path_velocity_2d` | m/s³ | Länge des horizontalen Beschleunigungspfads je Sekunde ("normalized path length") |
+| `path_velocity_3d` | m/s³ | Länge des 3D-Beschleunigungspfads je Sekunde |
+| `jerk` | m²/s⁶ | ½ ∫ (da_AP/dt)² + (da_ML/dt)² dt, bezogen auf die Dauer |
+| `jerk_magnitude` | m²/s⁶ | wie `jerk`, aus der Ableitung des Betrags der horizontalen Beschleunigung |
+
+: Kennwerte von `balance_parameters` {#tbl-kennwerte}
+
+*Anmerkung.* Ableitungen als Differenzenquotient, Integrale mit der Trapezregel; der Bezug auf die Dauer macht Aufnahmen unterschiedlicher Länge vergleichbar; JERK unterscheidet sich dadurch von @mancini2012 um den Faktor 1/Dauer. Die RMS-Maße beziehen sich standardmäßig auf den Mittelwert im Fenster (`detrend="mean"`), wie die "rms distance" des COP [@prieto1996]. In `analyze_data` sind Gleichanteil und Drift vorher schon durch den Hochpass entfernt (Dokumentation, Abschnitt Gleichanteil und Drift).
+
+Die Kennwerte (@tbl-kennwerte) sind die von @mancini2012 für die Beschleunigung in Höhe L5 empfohlenen Zeitbereichsmaße; JERK folgt @mancini2011 und @mancini2012. RMS und mittlere Geschwindigkeit übertragen die COP-Maße "rms distance" und "mean velocity" von @prieto1996 auf die Beschleunigung; die Pfadlänge je Sekunde entspricht der "normalized path length" bei @whitney2011. Der RMS der Beschleunigung in Höhe L5 korreliert mit dem der Kraftmessplatte [@neville2015].
+
+**Beispiel** (Schritte einzeln, ergibt dieselben Werte wie `analyze_recording`):
+
+``` python
+from imubalancepy import (balance_parameters, body_acceleration,
+                          fill_missing_samples, highpass, lowpass,
+                          middle_window, read_dot_csv, sampling_rate)
+
+data, meta = read_dot_csv(F)
+fs = sampling_rate(data, meta)                  # 60.0
+filled, interpolated = fill_missing_samples(data)
+acc, info = body_acceleration(filled)           # Neigungskorrektur
+acc = lowpass(acc, fs, cutoff=3.5)
+acc = highpass(acc, fs, cutoff=0.1)             # Gleichanteil und Drift
+window = middle_window(len(acc), fs, 25)        # slice(184, 1684)
+balance_parameters(acc[window], fs)["rms_ml"]   # 0.0794...
+```
+
+### `remove_trend` {#sec-remove-trend}
+
+`remove_trend(x, detrend="mean")` entfernt je Spalte ein Polynom über das ganze Fenster und gibt `(residual, trend)` zurück: `"mean"` den Mittelwert, `"linear"` eine Gerade, `"quadratic"` eine Parabel; `None` entfernt nichts. `balance_parameters` nutzt die Funktion vor den RMS-Maßen. Den quadratischen Trend entfernten @moenilssen2002 bei der Rumpfbeschleunigung im ruhigen Stand gegen die Drift durch langsame Schwankung (über 30 s nach ihrer Angabe etwa ein Hochpass von 0,016 Hz); was ein Polynom entfernt, hängt aber von der Fensterlänge ab. Standard der Auswertung ist daher der Hochpass (`highpass`).
+
+``` python
+from imubalancepy import remove_trend
+
+residual, trend = remove_trend(acc[window], "quadratic")
+```
+
+### `band_parameters` {#sec-band-parameters}
+
+Beschreibt den schnellen Anteil der horizontalen Beschleunigung, den der Tiefpass der Schwankungsmaße entfernt. Erwartet daher die *ungefilterte* freie Beschleunigung eines Analysefensters; `analyze_data` ruft die Funktion mit demselben Fenster wie `balance_parameters` auf.
+
+``` python
+band_parameters(acc, fs, band=(4.0, 9.0), nperseg=256)
+```
+
+| Argument | Standard | Bedeutung |
+|:---------------------------|:-------------------|:-------------------------------------------|
+| `acc` | – | Array (n × 3), ungefiltert: vertikal, mediolateral, anteroposterior in m/s² |
+| `fs` | – | Abtastrate in Hz |
+| `band` | `(4.0, 9.0)` | untere und obere Grenze des Bands in Hz; höchstens fs/2 |
+| `nperseg` | 256 | Segmentlänge des Welch-Spektrums in Proben (bei 60 Hz etwa 4,3 s, Auflösung 0,23 Hz) |
+
+: Argumente von `band_parameters` {#tbl-band-parameters}
+
+| Kennwert | Einheit | Definition |
+|:-----------------------|:-----------|:-------------------------------------------------------|
+| `rms_hf_ml`, `rms_hf_ap` | m/s² | RMS im Band: Wurzel der Leistung des Spektrums im Band |
+| `peak_freq_ml`, `peak_freq_ap` | Hz | Frequenz des Maximums des Spektrums im Band |
+
+: Kennwerte von `band_parameters` {#tbl-band-kennwerte}
+
+*Anmerkung.* Leistungsdichtespektrum nach Welch (Hann-Fenster, 50 % Überlappung) je Richtung nach Abzug des Mittelwerts.
+
+Das Standardband umfasst ein Maximum bei etwa 5–7 Hz, das in eigenen Messungen auf einem Balance-Kreisel vor allem mediolateral auftrat. Es ist wahrscheinlich eine echte, schnelle Ausgleichsbewegung, verlagert den Körperschwerpunkt aber kaum; Befunde und Deutung stehen in der Dokumentation (Abschnitt Tiefpass). Die Bandgrenzen beruhen auf diesen Daten, nicht auf Literatur. Die Werte (@tbl-band-kennwerte) gehen nicht in die Schwankungsmaße ein.
+
+**Beispiel** (Fortsetzung des Beispiels oben, ungefilterte Beschleunigung):
+
+``` python
+from imubalancepy import band_parameters
+
+acc, info = body_acceleration(filled)           # ohne lowpass
+band_parameters(acc[window], fs)
+# {'rms_hf_ml': 0.0231..., 'rms_hf_ap': 0.0056...,
+#  'peak_freq_ml': 6.09..., 'peak_freq_ap': 4.22...}
+band_parameters(acc[window], fs, band=(5, 8))   # anderes Band
+```
+
+## Einlesen und Ergebnisdateien
+
+### `read_dot_csv` {#sec-read-dot-csv}
+
+Liest eine CSV-Exportdatei der Xsens-DOT-App.
+
+``` python
+read_dot_csv(path, header_lines=11, encoding="utf-8")
+```
+
+| Argument | Standard | Bedeutung |
+|:---------------------------|:-------------------|:-------------------------------------------|
+| `path` | – | Pfad zur CSV-Datei |
+| `header_lines` | 11 | Kopfzeilen vor der Spaltenzeile (App-Version 2023.6) |
+| `encoding` | `"utf-8"` | Zeichenkodierung |
+
+: Argumente von `read_dot_csv` {#tbl-read-dot-csv}
+
+**Rückgabe:** Paar `(data, meta)`. `data` enthält die Spalten der Datei (z. B. `PacketCounter`, `SampleTimeFine`, `Quat_W` … `FreeAcc_Z`) und zusätzlich `time` in s ab der ersten Probe (aus `SampleTimeFine`, Überlauf des 32-Bit-Zählers berücksichtigt). `meta` enthält die Kopfangaben (z. B. `OutputRate`, `StartTime`) und `file`. `FreeAcc` ist die Beschleunigung im lokalen Erdsystem (z nach oben) ohne Erdbeschleunigung [@movella2023].
+
+``` python
+from imubalancepy import read_dot_csv, sampling_rate
+
+data, meta = read_dot_csv(F)
+meta["OutputRate"]                 # '60Hz'
+sampling_rate(data, meta)          # 60.0
+```
+
+`sampling_rate(data, meta=None, time_col="time")` liest die Abtastrate aus `meta["OutputRate"]` oder, wenn diese fehlt, aus der Zeitspalte.
+
+### `read_imu_csv` {#sec-read-imu-csv}
+
+Liest eine allgemeine CSV-Datei einer IMU (eine Zeile je Probe) und benennt die Spalten so um, dass `analyze_data` sie findet. Zusammen mit `analyze_recording(path, reader=...)` oder auf der Kommandozeile mit `--format csv` lassen sich so Daten anderer Sensoren auswerten.
+
+``` python
+read_imu_csv(path, fs=None, columns=None, time_col=None, time_unit="s",
+             sep=",", decimal=".", skiprows=0, encoding="utf-8")
+```
+
+| Argument | Standard | Bedeutung |
+|:---------------------------|:-------------------|:-------------------------------------------|
+| `path` | – | Pfad zur CSV-Datei |
+| `fs` | `None` | Abtastrate in Hz; `None` = aus `time_col` bestimmen |
+| `columns` | `None` | Zuordnung Name der Pipeline → Spalte der Datei, z. B. `{"Quat_W": "qw", "FreeAcc_X": "ax"}`; Spalten, die schon so heißen, brauchen keinen Eintrag |
+| `time_col` | `None` | Spalte mit der Zeit; wird zu `time` in s ab der ersten Probe |
+| `time_unit` | `"s"` | Einheit von `time_col`: `"s"`, `"ms"`, `"us"`, `"ns"` |
+| `sep`, `decimal` | `","`, `"."` | Spalten- und Dezimaltrennzeichen (deutsche Exporte z. B. `";"`, `","`) |
+| `skiprows` | 0 | Zeilen vor der Kopfzeile mit den Spaltennamen |
+| `encoding` | `"utf-8"` | Zeichenkodierung |
+
+: Argumente von `read_imu_csv` {#tbl-read-imu-csv}
+
+**Rückgabe:** Paar `(data, meta)` wie bei `read_dot_csv`; `meta` enthält `file` und, wenn `fs` angegeben ist, `OutputRate`. Fehlt eine zugeordnete Spalte oder sind weder `fs` noch `time_col` angegeben, gibt es einen `ValueError`. Benötigte Spalten: Orientierung `Quat_W`, `Quat_X`, `Quat_Y`, `Quat_Z` (Sensor → Erdsystem mit nach oben zeigender Achse, Realteil zuerst) oder `Euler_X/Y/Z` in Grad; Beschleunigung `FreeAcc_X/Y/Z` (Erdsystem, ohne Erdbeschleunigung) oder `Acc_X/Y/Z` (Sensorsystem); optional `PacketCounter`. Andere Konventionen (z. B. Nord-Ost-unten) vorher umrechnen.
+
+**Beispiel:**
+
+``` python
+from functools import partial
+from imubalancepy import analyze_folder, read_imu_csv
+
+spalten = {"Quat_W": "qw", "Quat_X": "qx", "Quat_Y": "qy", "Quat_Z": "qz",
+           "FreeAcc_X": "ax", "FreeAcc_Y": "ay", "FreeAcc_Z": "az"}
+reader = partial(read_imu_csv, fs=100, columns=spalten, sep=";", decimal=",")
+res = analyze_folder("eigener_ordner", reader=reader)
+```
+
+### `write_results` und `split_constant` {#sec-ergebnisse}
+
+`write_results(results, path, settings=None)` speichert Ergebnisse als OpenDocument-Tabelle (`.ods`, zu öffnen mit LibreOffice Calc, Excel oder `pandas.read_excel`). `analyze_folder` und `create_report` rufen sie selbst auf; direkt braucht man sie nur für veränderte oder zusammengeführte Ergebnisse.
+
+| Argument | Standard | Bedeutung |
+|:---------------------------|:-------------------|:-------------------------------------------|
+| `results` | – | DataFrame mit einer Zeile je Aufnahme (z. B. aus `analyze_folder`) |
+| `path` | – | Zieldatei `.ods`; der Ordner wird angelegt |
+| `settings` | `None` | Einstellungen der Auswertung als dict; erscheinen im ersten Blatt |
+
+: Argumente von `write_results` {#tbl-write-results}
+
+Die Datei hat drei Blätter: (1) "Einstellungen und Konstanten" mit allen Variablen, die für alle Aufnahmen gleich sind, den Einstellungen, der Programmversion und dem Datum, je mit Einheit und Erklärung; (2) "Ergebnisse je Aufnahme" mit den übrigen Variablen; (3) "Erklärung der Variablen" mit Einheit und Erklärung jeder Spalte aus Blatt 2. Die Teilung übernimmt `split_constant(results, keep=("recording", "participant", "condition", "file"))`: Sie gibt den DataFrame der veränderlichen Spalten und ein dict der konstanten Spalten zurück; die Spalten in `keep` bleiben immer bei den Ergebnissen je Aufnahme.
+
+``` python
+import pandas as pd
+from imubalancepy import analyze_folder, split_constant, write_results
+
+res = analyze_folder("examples/data")
+data, constant = split_constant(res)
+# constant: {'frame': 'horizontal', 'fs': 60.0, ...}
+write_results(res, "ergebnisse/auswahl.ods", {"lowpass_hz": 3.5})
+sheets = pd.read_excel("ergebnisse/auswahl.ods", sheet_name=None)
+list(sheets)
+# ['Einstellungen und Konstanten', 'Ergebnisse je Aufnahme',
+#  'Erklärung der Variablen']
+```
+
+## Dateien und Namen {#sec-namen}
+
+Diese Funktionen bestimmen, welche Dateien ausgewertet werden und wie Person und Bedingung aus den Namen gelesen werden. Bedingungen werden nicht inhaltlich gedeutet; der Report zeigt ihre Häufigkeiten, damit Schreibfehler auffallen.
+
+| Funktion | Rückgabe | Bedeutung |
+|:-----------------------------------------|:-----------------------|:---------------------------------|
+| `find_recordings(folder, pattern="*.csv", exclude=(), ignore=("dropOut",))` | `(files, ignored)` | Dateien rekursiv suchen; Unterordner in `ignore` und `exclude` (Groß-/Kleinschreibung egal) samt Inhalt überspringen |
+| `recording_name(path, folder, source="folder")` | `str` | Name der Aufnahme aus dem Ordner- (`"folder"`) oder Dateinamen (`"file"`); liegt die Datei direkt in `folder`, immer der Dateiname |
+| `split_name(name, sep="_")` | `(participant, condition)` | Teil vor und nach dem ersten Trennzeichen; `condition` ist `None` ohne Trennzeichen |
+| `detect_name_source(files, folder, sep="_")` | `"folder"` oder `"file"` | Quelle, in der dieselben Bedingungen bei mehreren Personen vorkommen; bei Gleichstand der Ordnername |
+
+: Funktionen zu Dateien und Namen {#tbl-namen}
+
+Die Funktionen zeigt @tbl-namen. Beispiel:
+
+``` python
+from imubalancepy import (detect_name_source, find_recordings,
+                          recording_name, split_name)
+
+files, ignored = find_recordings("examples/data")
+# 23 Dateien; 1 Datei in dropOut übersprungen
+detect_name_source(files, "examples/data")          # 'folder'
+recording_name(files[0], "examples/data")           # 'VP1_Boden'
+split_name("VP1_Boden")                             # ('VP1', 'Boden')
+split_name("VP1_Boden_2")                           # ('VP1', 'Boden_2')
+split_name("VP5")                                   # ('VP5', None)
+```
+
+## Einzelne Verarbeitungsschritte {#sec-schritte}
+
+Die folgenden Funktionen sind die Bausteine von `analyze_data`. Man braucht sie, um einzelne Schritte nachzuvollziehen, Zwischenergebnisse darzustellen oder eigene Auswertungen aufzubauen (Beispiel bei `balance_parameters`, @sec-balance-parameters).
+
+### `fill_missing_samples`, `gap_summary`, `unwrap_counter`
+
+`fill_missing_samples(data, counter_col="PacketCounter", quat_cols=("Quat_W", "Quat_X", "Quat_Y", "Quat_Z"))` erkennt fehlende Datenpakete über den Paketzähler und ergänzt alle Messwertspalten mit einem kubischen Spline auf ein lückenloses Raster; Quaternionen werden danach wieder auf Länge 1 normiert. Rückgabe: `(filled, interpolated)` mit dem lückenlosen DataFrame und einer Maske der ergänzten Proben. Über lange Lücken schwingt der Spline über; deshalb der Ausschlussvorschlag (`exclusion`).
+
+`gap_summary(interpolated, fs)` fasst die Maske zusammen: dict mit `n_interpolated` (Anzahl ergänzter Proben) und `max_gap_s` (längste Lücke in s). `unwrap_counter(counter)` linearisiert einen Paketzähler mit Überläufen, z. B. `[65534, 65535, 1, 2]` → `[0, 1, 3, 4]` (das fehlende Paket 0 wird als Lücke erkannt).
+
+``` python
+from imubalancepy import fill_missing_samples, gap_summary
+
+filled, interpolated = fill_missing_samples(data)
+gap_summary(interpolated, fs=60)
+# {'n_interpolated': 0, 'max_gap_s': 0.0}
+```
+
+### `body_acceleration` {#sec-body-acceleration}
+
+Freie Beschleunigung in Körperachsen aus den Messwerten eines (lückenlosen) DataFrames.
+
+``` python
+body_acceleration(data, frame="horizontal",
+                  quat_cols=("Quat_W", "Quat_X", "Quat_Y", "Quat_Z"),
+                  euler_cols=("Euler_X", "Euler_Y", "Euler_Z"),
+                  free_acc_cols=("FreeAcc_X", "FreeAcc_Y", "FreeAcc_Z"),
+                  acc_cols=("Acc_X", "Acc_Y", "Acc_Z"), axes=("x", "y", "z"),
+                  earth_up=2, gravity=9.80665, min_alignment=0.7)
+```
+
+| Argument | Standard | Bedeutung |
+|:---------------------------|:-------------------|:-------------------------------------------|
+| `data` | – | lückenlose Messwerte |
+| `frame` | `"horizontal"` | `"horizontal"`: mit Neigungskorrektur (braucht Orientierung); `"sensor"`: Achsen des Sensors |
+| `quat_cols`, `euler_cols` | Xsens-Namen | Spalten der Orientierung; Euler-Winkel nur, wenn kein Quaternion vorliegt |
+| `free_acc_cols` | Xsens-Namen | freie Beschleunigung im Erdsystem (nur mit Orientierung) |
+| `acc_cols` | `Acc_X/Y/Z` | Beschleunigung im Sensorsystem mit Erdbeschleunigung |
+| `axes` | `("x", "y", "z")` | Sensorachsen für vertikal, mediolateral, nach hinten |
+| `earth_up` | 2 | Index der Hochachse des Erdsystems (Xsens: z) |
+| `gravity` | 9.80665 | Erdbeschleunigung in m/s² (nur für `acc_cols` mit Orientierung) |
+| `min_alignment` | 0.7 | Mindestausrichtung der Achsen (etwa Neigung bis 45°); darunter Fehler statt unsicherer Zuordnung |
+
+: Argumente von `body_acceleration` {#tbl-body-acceleration}
+
+**Rückgabe:** Paar `(acc_body, info)`: Array (n × 3) vertikal, ML, AP in m/s² und ein dict mit `frame`, `orientation` (`"quaternion"`, `"euler"` oder `"none"`), `vertical_alignment` (mittlere vertikale Komponente der vertikalen Sensorachse; negativ = zeigt nach unten), `sensor_tilt_deg` (Neigung gegen die Lotrichtung) und `heading_consistency` (nur `"horizontal"`; 1 = gleichbleibende Blickrichtung).
+
+Mit `frame="horizontal"` wird die freie Beschleunigung im Erdsystem auf die wahre Vertikale und die mittlere horizontale Richtung der nach hinten zeigenden Sensorachse projiziert (`horizontal_frame`, `to_horizontal_frame`); die Neigung des Sensors geht so nicht in ML und AP ein. Diese Transformation in ein horizontal-vertikales System beschreiben @moenilssen1998 und empfehlen @moenilssen2002 für die Rumpfbeschleunigung im ruhigen Stand. Mit `frame="sensor"` bleiben die Sensorachsen (nur Vorzeichen angepasst, `body_axes`, `to_body_frame`); ohne Orientierung wird die Erdbeschleunigung als Mittelwert je Achse abgezogen (`body_axes_from_gravity`).
+
+``` python
+from imubalancepy import body_acceleration
+
+acc, info = body_acceleration(filled)
+info["sensor_tilt_deg"], info["heading_consistency"]  # (9.15..., 0.988...)
+acc_s, info_s = body_acceleration(filled, frame="sensor")
+```
+
+### `lowpass`, `highpass` und `middle_window`
+
+`lowpass(x, fs, cutoff=3.5, order=5)` filtert ein Signal (n) oder mehrere Spalten (n × k) mit einem nullphasigen Butterworth-Tiefpass (vorwärts und rückwärts); `cutoff=None` lässt das Signal ungefiltert. Die Grenzfrequenz 3,5 Hz verwenden @mancini2011 und @mancini2012 für einen Sensor an L5.
+
+`highpass(x, fs, cutoff=0.1, order=2)` entfernt mit einem nullphasigen Butterworth-Hochpass Gleichanteil und langsame Drift; `cutoff=None` lässt das Signal unverändert. Die Grenzfrequenz muss deutlich über dem Kehrwert der Aufnahmedauer liegen, sonst verfälschen Einschwingvorgänge an den Rändern das Fenster; deshalb über die ganze Aufnahme vor dem Fenster filtern. Das Entfernen der Drift empfehlen @moenilssen2002; die Grenze 0,1 Hz ist eine eigene Festlegung (Dokumentation, Abschnitt Gleichanteil und Drift).
+
+`middle_window(n, fs, duration=25.0)` gibt den Indexbereich (`slice`) der mittleren `duration` Sekunden einer Aufnahme mit `n` Proben zurück; `None` oder eine zu kurze Aufnahme ergibt die ganze Aufnahme.
+
+``` python
+from imubalancepy import highpass, lowpass, middle_window
+
+acc_f = highpass(lowpass(acc, fs=60, cutoff=3.5), fs=60, cutoff=0.1)
+window = middle_window(len(acc_f), fs=60, duration=25)   # slice(184, 1684)
+acc_f[window]
+```
+
+### `exclusion`
+
+`exclusion(fraction_interpolated, max_gap_s, window_complete, max_fraction=0.02, max_gap=0.1, require_complete=False, duration_s=None, highpass_hz=None, min_highpass_cycles=2.0)` schlägt vor, eine Aufnahme wegen fehlender Daten oder einer für den Hochpass zu kurzen Dauer (weniger als `min_highpass_cycles` Schwingungen der Grenzfrequenz) auszuschließen. Rückgabe: `(exclude, reason)`, `reason` nennt die verletzten Kriterien. Die Aufnahme wird trotzdem ausgewertet; die Entscheidung bleibt bei der Analyse. Begründung der Schwellen in der Dokumentation (Abschnitt Ausschlussvorschlag).
+
+``` python
+from imubalancepy import exclusion
+
+exclusion(0.03, 0.2, True)
+# (True, 'ergänzte Proben 3,0% > 2%; Lücke 0,20 s > 0,10 s')
+exclusion(0.0, 0.0, False, require_complete=True)
+# (True, 'Analysefenster unvollständig')
+exclusion(0.0, 0.0, True, duration_s=15.0, highpass_hz=0.1)
+# (True, 'Aufnahme 15,0 s zu kurz für Hochpass 0,1 Hz (< 2 Schwingungen)')
+```
+
+### Orientierung und Koordinatensysteme
+
+| Funktion | Rückgabe | Bedeutung |
+|:-------------------------------------------|:--------------------------|:----------------------------|
+| `orientation(data, quat_cols=..., euler_cols=...)` | `(quat, source)` | Quaternion aus den Daten (Quaternion- oder Euler-Spalten); `source` = `"quaternion"`, `"euler"` oder `"none"` |
+| `euler_to_quat(euler, degrees=True)` | Array (n × 4) | Quaternion aus Roll-, Nick- und Gierwinkel (Xsens-Konvention, ZYX-Folge) |
+| `free_acceleration(quat, acc, gravity=9.80665)` | Array (n × 3) | Beschleunigung im Erdsystem ohne Erdbeschleunigung aus Sensorwerten (nur für Rohdaten; die Xsens DOT liefert sie als `FreeAcc`) |
+| `sensor_to_earth(quat, vectors)`, `earth_to_sensor(quat, vectors)` | Array (n × 3) | Vektoren zwischen Sensor- und Erdsystem drehen |
+| `quat_multiply(q1, q2)` | Array (n × 4) | Quaternionenprodukt (Hamilton, w, x, y, z) |
+| `horizontal_frame(quat, axes=..., earth_up=2, min_alignment=0.7)` | `(frame, heading_consistency)` | Einheitsvektoren vertikal, ML, AP im Erdsystem für die Neigungskorrektur |
+| `to_horizontal_frame(acc_earth, quat, ...)` | `(acc_body, heading_consistency)` | freie Beschleunigung auf diese Achsen projizieren (mit Neigungskorrektur) |
+| `body_axes(quat, axes=..., earth_up=2, min_alignment=0.7)` | `(index, signs, alignment)` | Zuordnung und Vorzeichen der Sensorachsen zu den Körperachsen |
+| `to_body_frame(acc_sensor, quat, ...)` | `(acc_body, alignment)` | freie Beschleunigung in Sensorachsen (ohne Neigungskorrektur) |
+| `body_axes_from_gravity(acc_sensor, axes=..., min_alignment=0.7)` | `(index, signs, alignment)` | wie `body_axes`, ohne Orientierung aus der Richtung der Erdbeschleunigung |
+
+: Funktionen zu Orientierung und Koordinatensystemen {#tbl-orientierung}
+
+Die Funktionen in @tbl-orientierung arbeiten mit Arrays (Zeilen = Proben) und folgen den Konventionen der Xsens DOT [@movella2023]. Beispiele:
+
+``` python
+import numpy as np
+from imubalancepy import (euler_to_quat, free_acceleration,
+                          horizontal_frame, sensor_to_earth)
+
+q = euler_to_quat([[0, 0, 90]])    # Gier 90°: [[0.7071, 0, 0, 0.7071]]
+sensor_to_earth(q, [[1, 0, 0]])    # Sensor-x zeigt nach Erd-y: [[0, 1, 0]]
+free_acceleration(np.array([[1, 0, 0, 0]]), [[0, 0, 9.80665]])
+# ruhend: [[0, 0, 0]]
+quat = filled[["Quat_W", "Quat_X", "Quat_Y", "Quat_Z"]].to_numpy()
+frame, consistency = horizontal_frame(quat)
+```
+
+## Report getrennt erzeugen {#sec-report}
+
+`create_report` erledigt Auswertung, Tabelle und Report in einem Schritt. Für einen Report aus bereits vorhandenen oder nachbearbeiteten Ergebnissen gibt es die beiden Teilschritte:
+
+- `write_report(results, out_dir, settings, ignored=(), title="Auswertung des Gleichgewichts im Stand")` schreibt den Report als Quarto-Dokument `balance_report.qmd` mit Abbildung und Literatur nach `out_dir` und gibt dessen Pfad zurück. `settings` sind die Einstellungen der Auswertung als dict (Schlüssel wie bei `create_report`, z. B. `lowpass_hz`, `window_s`, `frame`); fehlende Einträge erhalten die Standardwerte. `ignored` listet übersprungene Dateien.
+- `render_report(qmd, quarto=None)` erzeugt daraus mit Quarto HTML und PDF und gibt die Pfade zurück.
+
+``` python
+from imubalancepy import analyze_folder, render_report, write_report
+
+res = analyze_folder("examples/data")
+# z. B. Aufnahme mit falsch geschriebener Bedingung entfernen
+res = res[res["condition"] != "Tandm"]
+qmd = write_report(res, "ergebnisse/report",
+                   {"lowpass_hz": 3.5, "window_s": 25.0})
+render_report(qmd)
+# [.../balance_report.html, .../balance_report.pdf]
+```
+
+Das HTML ist eigenständig (alle Bilder, Formeln und Stile eingebettet) und kann ohne weitere Dateien weitergegeben werden.
+
+## Literatur
+
+::: {#refs}
+:::

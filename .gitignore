@@ -1,0 +1,28 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+
+# Messdaten von Versuchspersonen und Ergebnisse (nur lokal)
+/data/
+/ergebnisse/
+/private_backup/
+
+# Lokale Notizen
+notizen/
+
+# Literatur (PDFs, lokale Listen)
+/lit/
+/lit2sort/
+
+# Quarto-Ausgaben der Dokumentation
+docs/*.html
+!docs/apa-tables.html
+docs/*.pdf
+docs/*_files/
+.quarto/

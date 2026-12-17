@@ -26,7 +26,7 @@ jobs:
   render:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
       - uses: quarto-dev/quarto-actions/setup@v2
@@ -41,7 +41,7 @@ jobs:
           mkdir -p site
           cp docs/dokumentation.html docs/funktionen.html docs/dokumentation.pdf docs/funktionen.pdf site/
           if [ -f docs/index.html ]; then cp docs/index.html site/; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: site
           path: site
@@ -61,15 +61,15 @@ jobs:
       group: pages
       cancel-in-progress: true
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: site
           path: site
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: site
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   release:
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
@@ -78,7 +78,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: site
           path: site

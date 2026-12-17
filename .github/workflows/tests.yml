@@ -14,8 +14,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python: ["3.11", "3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Tests
         run: uv run --python ${{ matrix.python }} pytest -q
 
@@ -23,7 +23,7 @@ jobs:
     # älteste zulässige Versionen der Abhängigkeiten (pyproject.toml)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Tests
         run: uv run --isolated --python 3.11 --resolution lowest-direct pytest -q

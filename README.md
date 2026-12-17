@@ -27,7 +27,7 @@ Datei läuft unter Windows, macOS und Linux; die Abhängigkeiten (numpy, pandas 
 bei der Installation von PyPI:
 
 ```bash
-pip install imubalancepy-1.0.1-py3-none-any.whl
+pip install imubalancepy-1.0.2-py3-none-any.whl
 ```
 
 **Direkt aus GitHub** in eine bestehende Python-Umgebung (z. B. für Skripte, Jupyter oder
@@ -35,7 +35,7 @@ Positron):
 
 ```bash
 pip install "git+https://github.com/danielhamacher/IMUBalancePy.git"          # aktueller Stand
-pip install "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.1"   # feste Version
+pip install "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.2"   # feste Version
 ```
 
 **Als Abhängigkeit in einem eigenen uv-Projekt:** [uv](https://docs.astral.sh/uv/) ist ein
@@ -43,12 +43,12 @@ schneller Paket- und Projektmanager für Python (Ersatz für pip und venv). Wer 
 Auswerteprojekt mit uv verwaltet, bindet IMUBalancePy dort so ein:
 
 ```bash
-uv add "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.1"
+uv add "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.2"
 ```
 
 Der Befehl trägt das Paket als Abhängigkeit in die `pyproject.toml` des eigenen Projekts ein,
 hält den genauen Stand in `uv.lock` fest und installiert es in dessen Umgebung (`.venv`).
-Danach z. B. `uv run python mein_skript.py`. Ohne `@v1.0.1` wird der aktuelle Stand verwendet.
+Danach z. B. `uv run python mein_skript.py`. Ohne `@v1.0.2` wird der aktuelle Stand verwendet.
 
 **Aus einer lokalen Kopie** (z. B. zum Weiterentwickeln):
 
@@ -179,6 +179,7 @@ Ausführliche Beschreibungen stehen in den Docstrings, z. B. `help(imubalancepy.
 | `docs/funktionen.qmd` | Funktionsreferenz: Kommandozeile und Python-Funktionen mit Argumenten, Rückgabe und Beispielen |
 | `docs/index.html` | Startseite der Online-Dokumentation (GitHub Pages) |
 | `.github/workflows/` | Tests; Rendern der Dokumentation für GitHub Pages und als PDF an den Releases |
+| `.github/dependabot.yml`, `SECURITY.md` | Aktualisierung der Actions; Meldung von Sicherheitslücken |
 | `docs/bib.bib`, `docs/apa.csl` | Literatur (BibTeX) und Zitierstil APA 7 |
 | `docs/literatur.md` | Literaturverzeichnis mit Verwendung im Code |
 | `examples/` | simulierte Beispieldaten und ihr Generator |

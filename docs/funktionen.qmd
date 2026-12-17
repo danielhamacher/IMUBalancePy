@@ -32,7 +32,7 @@ format:
 
 Diese Referenz beschreibt alle Funktionen von IMUBalancePy, die für die Anwendung gedacht sind: Aufruf, Argumente mit Standardwerten, Rückgabe und ein Beispiel. Hintergrund, Begründung der Verfahren und Standardwerte stehen in der [Dokumentation](https://danielhamacher.github.io/IMUBalancePy/dokumentation.html) (Quelle `docs/dokumentation.qmd`), die Installation im README und in der Dokumentation. Beide Dokumente stehen online unter <https://danielhamacher.github.io/IMUBalancePy/>.
 
-Alle Beispiele laufen mit den simulierten Beispieldaten im Repository (`examples/data/`, Personen `VP1`–`VP8`, Bedingungen `Boden`, `Matte`, `Tandem`) und wurden mit Version 1.0.1 geprüft. In den Beispielen steht `F` für eine Aufnahme:
+Alle Beispiele laufen mit den simulierten Beispieldaten im Repository (`examples/data/`, Personen `VP1`–`VP8`, Bedingungen `Boden`, `Matte`, `Tandem`) und wurden mit Version 1.0.2 geprüft. In den Beispielen steht `F` für eine Aufnahme:
 
 ``` python
 F = "examples/data/VP1_Boden/Xsens DOT_20260302_090132_234.csv"

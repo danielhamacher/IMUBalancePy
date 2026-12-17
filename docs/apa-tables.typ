@@ -17,7 +17,8 @@
 #show list: set par(justify: false)
 #show enum: set par(justify: false)
 #show figure.where(kind: "quarto-float-tbl"): set block(breakable: true)
-#show figure.caption.where(kind: "quarto-float-tbl"): it => align(left, block(width: 100%)[
+// sticky: Beschriftung bleibt bei der Tabelle (kein Umbruch zwischen Titel und Tabelle)
+#show figure.caption.where(kind: "quarto-float-tbl"): it => align(left, block(width: 100%, sticky: true)[
   #strong[#it.supplement #context it.counter.display(it.numbering)] \
   #emph(it.body)
 ])

@@ -7,6 +7,17 @@ der Ergebnistabelle ändern sich nur mit einer neuen Hauptversion.
 
 ## [Unreleased]
 
+## [1.0.2] – 2026-12-17
+
+### Hinzugefügt
+- `SECURITY.md`: unterstützte Versionen und vertrauliche Meldung von Sicherheitslücken
+  (Private Vulnerability Reporting).
+- `.github/dependabot.yml`: monatliche Prüfung der GitHub Actions auf neue Versionen.
+
+### Behoben
+- PDF (Dokumentation, Funktionsreferenz, Report): Die Beschriftung einer Tabelle steht
+  nicht mehr allein am Seitenende, sondern bleibt bei der Tabelle.
+
 ## [1.0.1] – 2026-12-17
 
 ### Hinzugefügt
@@ -55,6 +66,7 @@ Erste veröffentlichte Version.
 - Tests mit pytest, automatisch auf GitHub (Python 3.11–3.14, Linux und Windows).
 - Lizenz: Code GPL-3.0-or-later, Dokumentation und Beispiele CC BY-SA 4.0.
 
-[Unreleased]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/danielhamacher/IMUBalancePy/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/danielhamacher/IMUBalancePy/releases/tag/v1.0.0

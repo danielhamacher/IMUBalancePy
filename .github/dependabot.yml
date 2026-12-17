@@ -1,0 +1,13 @@
+# Monatliche Prüfung auf neue Versionen der GitHub Actions in .github/workflows/.
+# Die Python-Abhängigkeiten sind nur nach unten begrenzt (pyproject.toml) und werden in den
+# Tests mit aktuellen und ältesten zulässigen Versionen geprüft; Sicherheitswarnungen dazu
+# kommen über die Dependabot Alerts.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      actions:
+        patterns: ["*"]

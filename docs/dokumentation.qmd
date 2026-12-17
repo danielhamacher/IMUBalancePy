@@ -513,14 +513,14 @@ Ergebnistabelle. Das Paket lässt sich auf drei Wegen installieren:
    Abhängigkeiten lädt pip von PyPI.
 
    ```bash
-   pip install imubalancepy-1.0.1-py3-none-any.whl
+   pip install imubalancepy-1.0.2-py3-none-any.whl
    ```
 
 2. **Direkt aus GitHub**, wahlweise in einer festen
    Version:
 
    ```bash
-   pip install "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.1"
+   pip install "git+https://github.com/danielhamacher/IMUBalancePy.git@v1.0.2"
    ```
 
 3. **Aus einer lokalen Kopie** des Repositorys, z. B. zum Weiterentwickeln:
